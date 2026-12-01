@@ -2,10 +2,13 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import { mount } from 'svelte';
 import App from './ui/App.svelte';
 import './ui/app.css';
-import { listenForLaunchFiles } from './store/files';
+import { listenForLaunchFiles, restoreFile } from './store/files';
 import { store } from './store/project.svelte';
 
 mount(App, { target: document.getElementById('app')! });
+
+// Reattach the file the restored project came from, so Save writes over it.
+void restoreFile();
 
 // Files opened from the operating system when Planner is installed as an app.
 listenForLaunchFiles();

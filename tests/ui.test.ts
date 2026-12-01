@@ -28,7 +28,7 @@ const byText = (root: ParentNode, sel: string, text: string) =>
 const tab = (target: HTMLElement, name: string) => click(byText(target, '[role=tab]', name));
 
 describe('app', () => {
-  it('mounts, edits and switches sections', () => {
+  it('mounts, edits and switches sections', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
     mount(App, { target });
@@ -116,6 +116,36 @@ describe('app', () => {
     expect(store.project.risks.length).toBe(n - 1);
     click(target.querySelector('.toast .act'));
     expect(store.project.risks.length).toBe(n);
+
+    // No browser copy: off by choice, and always off for password-protected files.
+    expect(store.keepsCopy).toBe(true);
+    store.setKeepCopy(false);
+    expect(store.keepsCopy).toBe(false);
+    expect(store.savedAt).toBeNull();
+    store.setKeepCopy(true);
+    store.password = 'secret-pass';
+    expect(store.keepsCopy).toBe(false);
+    store.password = null;
+
+    // Unsaved changes: New asks first. Cancel keeps the plan; Discard goes on.
+    expect(store.unsaved).toBe(true);
+    const newBtn = byText(target, '.actions button', 'New');
+    click(newBtn);
+    await Promise.resolve();
+    flushSync();
+    expect(document.querySelector('#unsaved-title')).toBeTruthy();
+    click(byText(document, 'dialog .end button', 'Cancel'));
+    await new Promise((r) => setTimeout(r));
+    flushSync();
+    expect(document.querySelector('#tpl-title')).toBeNull();
+    click(newBtn);
+    await Promise.resolve();
+    flushSync();
+    click(byText(document, 'dialog .end button', 'Discard changes'));
+    await new Promise((r) => setTimeout(r));
+    flushSync();
+    expect(document.querySelector('#tpl-title')).toBeTruthy();
+    click(document.querySelector('#tpl-title')!.closest('dialog')!.querySelector('button[aria-label=Close]'));
 
     // Appearance cycles system → light → dark.
     const appearance = target.querySelector<HTMLElement>('[aria-label^="Appearance"]')!;

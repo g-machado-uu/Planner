@@ -8,6 +8,15 @@ import { epsrcProject } from '../model/templates';
 import type { Id, Project } from '../model/types';
 
 const KEY = 'planner.autosave.v1';
+const DIRTY_KEY = 'planner.unsaved.v1';
+
+function loadDirty(): boolean {
+  try {
+    return localStorage.getItem(DIRTY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 const UI_KEY = 'planner.ui.v1';
 const MAX_HISTORY = 100;
 
@@ -32,13 +41,15 @@ export interface UiState {
   appearance: Appearance;
   /** Work packages folded to their spine in the editor. */
   collapsed: string[];
+  /** Keep a working copy of the project in this browser (autosave). */
+  keepCopy: boolean;
 }
 
 export const TAB_IDS: Tab[] = ['project', 'plan', 'risks', 'tables', 'style', 'export'];
 const PREVIEWS: PreviewView[] = ['gantt', 'risks', 'deliverables', 'milestones', 'effort'];
 
 function loadUi(): UiState {
-  const base: UiState = { tab: 'plan', preview: 'gantt', zoom: 0, welcomeSeen: false, appearance: 'system', collapsed: [] };
+  const base: UiState = { tab: 'plan', preview: 'gantt', zoom: 0, welcomeSeen: false, appearance: 'system', collapsed: [], keepCopy: true };
   let out = base;
   try {
     out = { ...base, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') };
@@ -80,8 +91,20 @@ class Store {
   reveal = $state(0);
   /** Name of the file the project was opened from or saved to (if known). */
   fileName = $state<string | null>(null);
-  /** Show Planner's own "Save as" dialog (browsers without a system save dialog). */
+  /** Show Planner's own "Save as" dialog. */
   askSaveName = $state(false);
+  /** Password of the current project file, if it is protected. Memory only:
+   *  never stored in the browser or in the project. */
+  password = $state<string | null>(null);
+  /** Asking for the password of a protected file being opened. */
+  passwordPrompt = $state<{ name: string; error: string; resolve: (pw: string | null) => void } | null>(null);
+  /** Called when the Save dialog closes (saveAndWait). */
+  onSaveDialogClosed: (() => void) | null = null;
+  /** "Unsaved changes" question before New/Open. */
+  leavePrompt = $state<{ action: string; resolve: (c: 'save' | 'saveas' | 'discard' | 'cancel') => void } | null>(null);
+  /** The project as last saved or opened, to warn about unsaved changes.
+   *  A restored browser copy that had unsaved changes stays "unsaved". */
+  cleanJson = loadDirty() ? '' : JSON.stringify(this.project);
   /** True while a bar is being dragged: history waits for the drop. */
   private gesture = false;
 
@@ -117,9 +140,49 @@ class Store {
     this.canRedo = false;
   }
 
+  /** Is a copy of the project kept in this browser? Never for protected projects. */
+  get keepsCopy() {
+    return this.ui.keepCopy && !this.password;
+  }
+
+  /** Remove the project from the browser's storage (UI settings stay). */
+  forgetBrowserCopy() {
+    clearTimeout(this.timer);
+    this.savedAt = null;
+    try {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(DIRTY_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  /** Turn the browser copy on or off. */
+  setKeepCopy(on: boolean) {
+    this.ui.keepCopy = on;
+    this.saveUi();
+    if (on) this.persist(JSON.stringify(this.project));
+    else this.forgetBrowserCopy();
+  }
+
+  /** Changes since the last save or open? */
+  get unsaved() {
+    return JSON.stringify(this.project) !== this.cleanJson;
+  }
+
+  markClean() {
+    this.cleanJson = JSON.stringify(this.project);
+    this.persist(this.cleanJson);
+  }
+
   private persist(json: string) {
+    if (!this.keepsCopy) {
+      this.forgetBrowserCopy();
+      return;
+    }
     try {
       localStorage.setItem(KEY, json);
+      localStorage.setItem(DIRTY_KEY, json === this.cleanJson ? '0' : '1');
       this.savedAt = new Date();
     } catch {
       /* storage unavailable (private window): the project file is the source of truth */
@@ -202,6 +265,7 @@ class Store {
     try {
       this.replace(migrate(JSON.parse(text)));
       this.fileName = name ?? null;
+      this.cleanJson = JSON.stringify(this.project);
       this.notify(name ? `Opened ${name}.` : 'Project opened.');
     } catch (e) {
       this.notify(e instanceof ProjectFileError ? e.message : 'Could not read that file. Is it a .planner.json project?', 'error');

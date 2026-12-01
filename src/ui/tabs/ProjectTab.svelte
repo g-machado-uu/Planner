@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Plus, Trash2 } from '@lucide/svelte';
+  import { LockKeyhole, Plus, Trash2 } from '@lucide/svelte';
   import { changeTimeUnit, clampAll } from '../../model/ops';
   import { uid } from '../../model/defaults';
   import type { TimeUnit } from '../../model/types';
   import { projectDates } from '../../layout/time';
+  import { fileSettingChanged } from '../../store/files';
   import { store } from '../../store/project.svelte';
   import Help from '../controls/Help.svelte';
 
@@ -103,6 +104,25 @@
   </section>
 {/if}
 
+<section class="panel stack">
+  <h2>Privacy and storage</h2>
+  <label class="check">
+    <input type="checkbox" checked={store.ui.keepCopy} onchange={(e) => {
+        store.setKeepCopy((e.currentTarget as HTMLInputElement).checked);
+        fileSettingChanged();
+      }} />
+    Keep a working copy in this browser
+    <Help
+      text="On: Planner remembers your plan in this browser (also after updating Planner.html), so closing the tab loses nothing. Off: nothing about the plan is kept in the browser; only your saved file holds it, and Planner warns you before closing with unsaved changes. Turning it off deletes the copy now."
+    />
+  </label>
+  {#if store.password}
+    <p class="hint lockline"><LockKeyhole size={14} /> This project's file is protected with a password, so it is never kept in the browser. <button class="btn quiet sm" onclick={() => (store.askSaveName = true)}>Change or remove the password…</button></p>
+  {:else}
+    <p class="hint">Shared computer, or sensitive plans? Turn the copy off, and protect the file with a password in <button class="btn quiet sm inline" onclick={() => (store.askSaveName = true)}>Save as…</button></p>
+  {/if}
+</section>
+
 <style>
   .partners {
     display: grid;
@@ -114,6 +134,16 @@
     font-size: 12.5px;
     font-weight: 560;
     color: var(--ink-2);
+  }
+  .lockline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .inline {
+    height: auto;
+    padding: 0 2px;
   }
   .add-partner {
     margin: 8px 0 0 -8px;

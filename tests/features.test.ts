@@ -212,6 +212,22 @@ describe('dragging in the preview', () => {
   });
 });
 
+describe('password-protected files', () => {
+  it('round-trips, rejects a wrong password and hides the content', async () => {
+    const { decryptFile, encryptText, isEncrypted, WrongPasswordError } = await import('../src/model/crypto');
+    const json = JSON.stringify(epsrcProject());
+    const text = await encryptText(json, 'correct horse');
+    const raw = JSON.parse(text);
+    expect(isEncrypted(raw)).toBe(true);
+    expect(text).not.toContain('AQUASENSE');
+    expect(text).not.toContain('correct horse');
+    expect(await decryptFile(raw, 'correct horse')).toBe(json);
+    await expect(decryptFile(raw, 'wrong')).rejects.toBeInstanceOf(WrongPasswordError);
+    // A fresh salt and IV every time.
+    expect(await encryptText(json, 'correct horse')).not.toBe(text);
+  });
+});
+
 describe('files and operations', () => {
   it('fills partners, tables and custom paper into older files', () => {
     const old = epsrcProject() as unknown as Record<string, unknown>;

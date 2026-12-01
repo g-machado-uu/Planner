@@ -65,6 +65,7 @@ model/   types.ts      Project and everything in it (schemaVersion!)
          spans.ts      task / WP spans
          validate.ts   issues (timing, cycles, out of range) + wouldCycle()
          ops.ts        editor mutations (add/delete/move/duplicate, unit conversion, mode)
+         crypto.ts     password-protected files (Web Crypto, offline)
          drag.ts       beginDrag()/applyDrag(): move or resize from the preview,
                        always applied from the original dates (no drift), clamped
          doc-table.ts  DocTable: format-neutral table (columns with width fractions,
@@ -107,7 +108,7 @@ store/   project.svelte.ts  the single reactive Project, undo/redo (+ gestures),
 ui/      App.svelte (cloth header, tabs, shortcuts, install prompt, appearance),
          Preview.svelte (desk: view switcher, fit status, budget rule, checks list,
          drag/keyboard overlay, selection band, floating zoom), TablePreview.svelte,
-         TemplateDialog.svelte, SaveDialog.svelte, Toast.svelte (persistent live region),
+         TemplateDialog.svelte, SaveDialog.svelte, PasswordDialog.svelte, UnsavedDialog.svelte, Toast.svelte (persistent live region),
          tabs/ (Project [partners], Plan [WpCard, TaskRow, MilestoneRow], Risks,
          Tables [person-months grid, captions], Style [paper sizes, fit], Export),
          controls/ (Help, PeriodSelect, ColourInput, DepsEditor, RowMenu), app.css
@@ -172,10 +173,28 @@ The manifest declares `file_handlers` for `.json` (`.planner.json`), handled by
   `$state.snapshot(p)` before handing the project to exporters.
 - Selection is shared: focusing a row calls `store.select()`; clicking a bar calls
   `store.select(sel, true)` (reveal), which unfolds its WP and scrolls the row into view.
-- Saving: with the File System Access API (Chrome/Edge) Save uses the system dialog
-  and writes in place. Without it (Firefox/Safari) pages cannot open a save dialog,
-  so `ui/SaveDialog.svelte` asks for a file name (first save, Save as) and the file
-  is downloaded. Choosing a template ends with `saveProject(true)`.
+- Saving: the first save and Save as open `ui/SaveDialog.svelte` (file name + optional
+  password), then `saveFromDialog()`. With the File System Access API (Chrome/Edge)
+  the system picker follows and later Saves write in place; without it
+  (Firefox/Safari) the file is downloaded. Choosing a template ends with
+  `saveProject(true)`.
+- Encryption (`model/crypto.ts`): PBKDF2-SHA-256 (600 000 iterations) → AES-256-GCM,
+  file `{"planner":"encrypted","version":1,…}`. The password lives only in
+  `store.password` (memory). Opening asks via `ui/PasswordDialog.svelte`
+  (`store.passwordPrompt`).
+- The open file is remembered across reloads while the browser keeps a copy:
+  `planner.file.v1` (name, localStorage) and the Chrome/Edge `FileSystemFileHandle`
+  in IndexedDB (`planner`/`handles`/`current`), restored by `restoreFile()` in
+  `main.ts`. `planner.unsaved.v1` records whether the autosaved copy had unsaved
+  changes. Firefox/Safari cannot write files: Save downloads again under the same name.
+- Unsaved changes: `store.unsaved` compares with `cleanJson` (set on open/save/
+  template). New, Open and launch files go through `confirmLeave()` →
+  `ui/UnsavedDialog.svelte` (Save / Save as / Discard / Cancel; `saveAndWait()` waits
+  for the Save dialog). Tab/browser close can only use `beforeunload`'s browser prompt.
+- Browser copy: `ui.keepCopy` (Project → Privacy and storage). `store.keepsCopy` is
+  false when it is off **or** the project has a password; `persist()` then deletes
+  the autosave key instead of writing. Without a copy, `beforeunload` warns when
+  `store.unsaved`.
 - Runes (`$state`, `$state.snapshot`…) only work in `.svelte` / `.svelte.ts` files;
   plain `.ts` modules (e.g. `store/files.ts`) must not use them.
 - Deletions go through `store.removed(text, fn)`: they happen at once and show a
@@ -274,6 +293,10 @@ Done (v0.2, 2026-12-01):
 - [x] Paper sizes A3, A5, B5, US Legal, Tabloid and custom
 - [x] Installable PWA build (`dist/web/`): manifest, offline cache, update notice, Install button, `.planner.json` file handling; save in place (File System Access) where supported
 - [x] User-facing README with screenshots
+
+Done (v0.2.2):
+- [x] Optional browser copy (Privacy and storage) and password-protected project files
+- [x] Save over the same file across reloads (Chrome/Edge); unsaved-changes guard on New/Open/close
 
 Next ideas (not started):
 - [ ] Import from CSV/Excel (deliberately skipped for now)

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { FilePlus2, X } from '@lucide/svelte';
+  import { FilePlus2, FolderOpen, X } from '@lucide/svelte';
   import { planChart } from '../layout/plan';
   import { TEMPLATES } from '../model/templates';
   import { renderGanttSvg } from '../render/svg';
   import { store } from '../store/project.svelte';
 
-  let { onclose, onchoose }: { onclose: () => void; onchoose?: () => void } = $props();
+  let { onclose, onchoose, onopen }: { onclose: () => void; onchoose?: () => void; onopen?: () => void } = $props();
   let dialog: HTMLDialogElement;
   $effect(() => {
     dialog.showModal();
@@ -52,6 +52,12 @@
       </button>
     {/each}
   </div>
+  {#if onopen}
+    <footer>
+      <span>Already have a project file?</span>
+      <button class="btn" onclick={() => onopen?.()}><FolderOpen size={16} />Open a saved project…</button>
+    </footer>
+  {/if}
 </dialog>
 
 <style>
@@ -97,6 +103,14 @@
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     gap: 12px;
     padding: 18px 24px 24px;
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 0 24px 22px;
+    color: var(--ink-2);
   }
   .tpl {
     display: flex;

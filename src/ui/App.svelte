@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { AppWindow, FilePlus2, FolderOpen, Monitor, Moon, Redo2, Save, Sun, Undo2 } from '@lucide/svelte';
-  import { forgetFile, openFromInput, openWithPicker, saveProject } from '../store/files';
+  import { AppWindow, FilePlus2, FolderOpen, LockKeyhole, Monitor, Moon, Redo2, Save, Sun, Undo2 } from '@lucide/svelte';
+  import { confirmLeave, forgetFile, openFromInput, openWithPicker, saveProject } from '../store/files';
   import { store, type Appearance, type Tab } from '../store/project.svelte';
   import Preview from './Preview.svelte';
+  import PasswordDialog from './PasswordDialog.svelte';
   import SaveDialog from './SaveDialog.svelte';
+  import UnsavedDialog from './UnsavedDialog.svelte';
   import TemplateDialog from './TemplateDialog.svelte';
   import Toast from './Toast.svelte';
   import ExportTab from './tabs/ExportTab.svelte';
@@ -80,8 +82,13 @@
     }
   }
 
-  async function open() {
+  async function open(ask = true) {
+    if (ask && !(await confirmLeave('open another project'))) return;
     if (!(await openWithPicker())) fileInput.click();
+  }
+
+  async function startNew() {
+    if (await confirmLeave('start a new plan')) showNew = true;
   }
 
   async function onFile(e: Event) {
@@ -108,7 +115,17 @@
   }
 
   const title = $derived(store.project.meta.acronym || store.project.meta.title || 'Untitled project');
-  const saved = $derived(store.savedAt ? store.savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+  const saved = $derived(store.savedAt && store.keepsCopy ? store.savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+
+  // Without a browser copy, closing the tab would lose unsaved work: ask first.
+  $effect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      // Browsers only allow their own "Leave page?" question here.
+      if (store.unsaved) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  });
 
   $effect(() => {
     document.title = `${title} · Planner`;
@@ -142,7 +159,7 @@
     <div class="doc" title={store.project.meta.title}>
       <strong>{title}</strong>
       <span class="meta">
-        {store.fileName ?? 'No file yet'}{#if saved}<span class="dot" aria-hidden="true"></span><span title="Kept in this browser automatically. Use Save to keep a file.">autosaved {saved}</span>{/if}
+        {#if store.password}<span class="lock" title="Protected with a password"><LockKeyhole size={11} aria-label="Protected with a password" /></span>{/if}{store.fileName ?? 'No file yet'}{#if saved}<span class="dot" aria-hidden="true"></span><span title="Kept in this browser automatically. Use Save to keep a file.">autosaved {saved}</span>{/if}
       </span>
     </div>
 
@@ -165,8 +182,8 @@
       <button class="sb icon" onclick={() => store.undo()} disabled={!store.canUndo} aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><Undo2 size={18} /></button>
       <button class="sb icon" onclick={() => store.redo()} disabled={!store.canRedo} aria-label="Redo (Ctrl+Y)" title="Redo (Ctrl+Y)"><Redo2 size={18} /></button>
       <span class="sep" aria-hidden="true"></span>
-      <button class="sb" onclick={() => (showNew = true)} title="Start a new plan from a template"><FilePlus2 size={17} /><span>New</span></button>
-      <button class="sb" onclick={open} title="Open a .planner.json project (Ctrl+O)"><FolderOpen size={17} /><span>Open</span></button>
+      <button class="sb" onclick={startNew} title="Start a new plan from a template"><FilePlus2 size={17} /><span>New</span></button>
+      <button class="sb" onclick={() => open()} title="Open a .planner.json project (Ctrl+O)"><FolderOpen size={17} /><span>Open</span></button>
       <button class="sb gilt" onclick={() => saveProject()} title="Save the project file (Ctrl+S; Ctrl+Shift+S to save as)"><Save size={17} /><span>Save</span></button>
       {#if installEvent}
         <button class="sb" onclick={() => installEvent?.prompt()} title="Install Planner as an app on this computer"><AppWindow size={17} /><span>Install</span></button>
@@ -206,8 +223,13 @@
 {#if showNew}
   <TemplateDialog
     onclose={() => (showNew = false)}
+    onopen={() => {
+      showNew = false;
+      open(false);
+    }}
     onchoose={() => {
       forgetFile();
+      store.markClean();
       showNew = false;
       // A new project starts by choosing where to keep its file.
       saveProject(true);
@@ -215,6 +237,8 @@
   />
 {/if}
 {#if store.askSaveName}<SaveDialog />{/if}
+{#if store.leavePrompt}<UnsavedDialog />{/if}
+{#key store.passwordPrompt}{#if store.passwordPrompt}<PasswordDialog />{/if}{/key}
 <Toast />
 
 <style>
@@ -247,6 +271,12 @@
   }
   .brand svg {
     fill: var(--gilt);
+  }
+  .lock {
+    display: inline-flex;
+    margin-right: 4px;
+    color: var(--gilt);
+    vertical-align: -1px;
   }
   .doc {
     display: flex;
@@ -424,7 +454,13 @@
     .sb {
       padding: 0 9px;
     }
-    .doc {
+    .lock {
+    display: inline-flex;
+    margin-right: 4px;
+    color: var(--gilt);
+    vertical-align: -1px;
+  }
+  .doc {
       display: none;
     }
   }

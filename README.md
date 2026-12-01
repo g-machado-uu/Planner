@@ -85,17 +85,36 @@ as it will be printed), and it works on tablets and phones.
 
 ## Saving your work
 
-Your work is kept in the browser automatically, so closing the tab loses nothing.
+By default Planner also keeps a working copy of your plan in the browser (local
+storage on your computer, never sent anywhere), so closing the tab loses nothing.
+That copy is tied to the browser and to where `Planner.html` sits, which is why
+replacing the file with a new version keeps your work. To turn it off, untick
+**Keep a working copy in this browser** in **Project → Privacy and storage**. The
+copy is deleted at once, and Planner then warns you before closing with unsaved
+changes.
+
+**Password protection.** In the Save dialog, tick **Protect the file with a
+password**. The `.planner.json` file is then encrypted (AES-256-GCM with a
+PBKDF2-SHA-256 key, built into your browser) and Planner asks for the password when
+you open it. A protected project is never kept in the browser. Planner cannot
+recover a forgotten password.
+
 When you start a new project, Planner first asks for a file name. **Save** then
 keeps your `.planner.json` file up to date, and **Save as** (Export section, or
 **Ctrl+Shift+S**) saves under a new name. Reopen it with **Open**, or send it to a
 colleague.
 
-- In **Chrome and Edge** you choose the folder, and later Saves write to the same file.
+- In **Chrome and Edge** you choose the folder, and later Saves write over the same
+  file, also after you close and reopen Planner (the browser asks once for permission).
 - In **Firefox and Safari** the file goes to your downloads folder, and each Save
   writes a new copy. To pick the folder every time, turn on *Always ask you where to
   save files* in Firefox (Settings → General → Files and Applications), or the
   equivalent download setting in your browser.
+
+If you try to start a new plan or open another one while there are unsaved changes,
+Planner asks whether to **Save**, **Save as…** or **Discard changes**. Closing the tab
+or browser with unsaved changes shows the browser's own "Leave page?" warning
+(browsers do not allow custom buttons there).
 
 Deleted something by mistake? Click **Undo** in the notice that appears, or press
 **Ctrl+Z**.

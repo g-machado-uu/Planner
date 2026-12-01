@@ -3,6 +3,29 @@
 All notable changes to Planner. Download the latest `Planner.html` from the
 [releases page](https://github.com/g-machado-uu/Planner/releases/latest).
 
+## v0.2.2 (2026-12-01)
+
+### Added
+- **Password-protected project files.** In the Save dialog, tick "Protect the file
+  with a password": the file is encrypted (AES-256-GCM, PBKDF2-SHA-256) and Planner
+  asks for the password when opening it. Protected projects are never kept in the
+  browser.
+- **Privacy and storage** (Project section): turn off "Keep a working copy in this
+  browser". The copy is deleted, and Planner warns before closing with unsaved changes.
+- "Open a saved project…" on the start screen.
+- **Unsaved changes are never lost by accident.** Before New or Open replaces a
+  project with unsaved changes, Planner asks: Save, Save as…, Discard changes or
+  Cancel. Closing the tab or the browser with unsaved changes shows the browser's
+  "Leave page?" warning.
+
+### Changed
+- The Save dialog (file name, optional password) now appears in every browser for a
+  new project and for Save as; Chrome and Edge then ask where to put the file.
+- **Save writes over the same file**, also after closing and reopening Planner, in
+  Chrome, Edge and the installed app (the browser asks once for permission). Firefox
+  and Safari do not let web pages write to files: there, Save downloads a new copy
+  under the same name without asking again.
+
 ## v0.2.1 (2026-12-01)
 
 ### Fixed
