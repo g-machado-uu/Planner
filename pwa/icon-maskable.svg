@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed version: the bars stay inside the 80% safe circle. -->
+  <rect width="512" height="512" fill="#1B2A44"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <rect x="96" y="124" width="232" height="72" rx="18" fill="#C8A24A"/>
+    <rect x="184" y="220" width="232" height="72" rx="18" fill="#E2C67E"/>
+    <rect x="140" y="316" width="168" height="72" rx="18" fill="#C8A24A"/>
+  </g>
+</svg>

@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { RotateCcw } from '@lucide/svelte';
   import { normHex } from '../../themes/colour';
-  // Colour as 6-digit hex without '#'. Empty string = automatic (palette).
-  let { value = $bindable(), auto = '', allowAuto = true }: { value: string | undefined; auto?: string; allowAuto?: boolean } = $props();
+  // Colour as 6-digit hex without '#'. Empty = automatic (palette colour).
+  let { value = $bindable(), auto = '', allowAuto = true, label = 'Colour' }: { value: string | undefined; auto?: string; allowAuto?: boolean; label?: string } = $props();
   const shown = $derived('#' + normHex(value || auto, '888888'));
 </script>
 
@@ -9,11 +10,12 @@
   <input
     type="color"
     value={shown}
+    aria-label={label}
+    title={value ? label : `${label} (from the palette)`}
     oninput={(e) => (value = (e.currentTarget as HTMLInputElement).value.slice(1).toUpperCase())}
-    title="Choose a colour"
   />
   {#if allowAuto && value}
-    <button class="ghost icon small" title="Back to the palette colour" onclick={() => (value = undefined)}>auto</button>
+    <button class="btn icon sm" title="Back to the palette colour" aria-label="Back to the palette colour" onclick={() => (value = undefined)}><RotateCcw size={14} /></button>
   {/if}
 </span>
 
@@ -24,12 +26,25 @@
     gap: 2px;
   }
   input[type='color'] {
-    width: 30px;
+    width: 28px;
     height: 28px;
-    padding: 1px;
-    border: 1px solid var(--line-2);
-    border-radius: 6px;
-    background: #fff;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-1);
+    background: none;
     cursor: pointer;
+  }
+  input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  input[type='color']::-webkit-color-swatch {
+    border: 0;
+    border-radius: var(--r-1);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  }
+  input[type='color']::-moz-color-swatch {
+    border: 0;
+    border-radius: var(--r-1);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
   }
 </style>

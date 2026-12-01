@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowRight, Plus, X } from '@lucide/svelte';
   import { computeCodes } from '../../model/codes';
   import { wouldCycle } from '../../model/validate';
   import type { Dependency, DepType, Id } from '../../model/types';
@@ -48,24 +49,25 @@
 </script>
 
 <div class="deps">
-  <div class="small muted head">
+  <div class="head">
     Depends on <Help text="Draws an arrow from another task or milestone (in any work package) to this one. Use it for hand-offs: e.g. a task that needs the results of another." />
   </div>
   {#each deps as d, i (d.from)}
     <div class="dep">
-      <span class="grow">{nameOf(d.from)}</span>
-      <select bind:value={deps[i].type} title="How the two are linked">
+      <ArrowRight size={15} aria-hidden="true" />
+      <span class="grow name">{nameOf(d.from)}</span>
+      <select bind:value={deps[i].type} aria-label="How the two are linked">
         {#each Object.entries(TYPE_TEXT) as [k, v] (k)}
           <option value={k}>this {v}</option>
         {/each}
       </select>
-      <button class="icon ghost danger" title="Remove link" onclick={() => (deps = deps.filter((_, j) => j !== i))}>✕</button>
+      <button class="btn icon sm danger" title="Remove link" aria-label="Remove link to {nameOf(d.from)}" onclick={() => (deps = deps.filter((_, j) => j !== i))}><X size={15} /></button>
     </div>
   {/each}
   {#if groups.length}
     <div class="dep">
-      <select class="grow" bind:value={pick}>
-        <option value="">Add a dependency…</option>
+      <select class="grow" bind:value={pick} aria-label="Task or milestone this depends on">
+        <option value="">Choose a task or milestone…</option>
         {#each groups as g (g.label)}
           <optgroup label={g.label}>
             {#each g.items as it (it.id)}
@@ -74,12 +76,12 @@
           </optgroup>
         {/each}
       </select>
-      <select bind:value={type}>
+      <select bind:value={type} aria-label="Link type">
         {#each Object.entries(TYPE_TEXT) as [k, v] (k)}
           <option value={k}>this {v}</option>
         {/each}
       </select>
-      <button onclick={add} disabled={!pick}>Add</button>
+      <button class="btn sm" onclick={add} disabled={!pick}><Plus size={15} />Link</button>
     </div>
   {/if}
 </div>
@@ -88,16 +90,26 @@
   .deps {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
   }
   .dep {
     display: flex;
     gap: 6px;
     align-items: center;
+    color: var(--ink-3);
+  }
+  .name {
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .head {
     display: flex;
     gap: 4px;
     align-items: center;
+    font-size: 12.5px;
+    font-weight: 560;
+    color: var(--ink-2);
   }
 </style>

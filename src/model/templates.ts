@@ -54,8 +54,14 @@ export function epsrcProject(): Project {
   };
   p.timeUnit = 'quarter';
   p.duration = 12;
+  const [uos, ewu, sme] = ['UoS', 'EWU', 'ESL'].map((short) => uid(short));
+  p.partners = [
+    { id: uos, short: 'UoS', name: 'University of Somewhere' },
+    { id: ewu, short: 'EWU', name: 'Example Water Utility' },
+    { id: sme, short: 'ESL', name: 'Example Sensors Ltd' },
+  ];
 
-  const w1 = b.wp('Sensor design and modelling', { objective: '(O1)', lead: 'UoS' });
+  const w1 = b.wp('Sensor design and modelling', { objective: '(O1)', lead: 'UoS', effort: { [uos]: 18, [sme]: 4 } });
   const t11 = b.task(w1, 'Requirements and use cases with utilities', 1, 2);
   b.del(t11, null, 2, 'Requirements and use-case report');
   const t12 = b.task(w1, 'Acoustic propagation model of buried pipes', 2, 5);
@@ -63,10 +69,10 @@ export function epsrcProject(): Project {
   b.del(t12, null, 5, 'Validated propagation model', { type: 'software' });
   const t13 = b.task(w1, 'Low-power sensor node design', 3, 6);
   b.dep(t13, t11);
-  b.del(t13, null, 6, 'Sensor node design files', { type: 'prototype' });
+  b.del(t13, null, 6, 'Sensor node design files', { type: 'prototype', lead: 'ESL' });
   b.ms(w1, 6, 'sensor design frozen', { verification: 'design review passed with partner' });
 
-  const w2 = b.wp('Signal processing and detection', { objective: '(O2)', lead: 'UoS' });
+  const w2 = b.wp('Signal processing and detection', { objective: '(O2)', lead: 'UoS', effort: { [uos]: 24, [ewu]: 2 } });
   const t21 = b.task(w2, 'Labelled dataset from the test rig', 4, 7);
   b.dep(t21, t12, 'SS');
   b.del(t21, null, 7, 'Open acoustic leak dataset', { type: 'dataset' });
@@ -75,18 +81,18 @@ export function epsrcProject(): Project {
   b.del(t22, null, 9, 'Detection algorithms report');
   const t23 = b.task(w2, 'Embedded implementation on the sensor node', 8, 10);
   b.dep(t23, t13);
-  b.ms(w2, 10, 'detection above 90% on the test rig');
+  b.ms(w2, 10, 'detection above 90% on the test rig', { verification: 'test-rig report with detection rates' });
 
-  const w3 = b.wp('Field trials and evaluation', { objective: '(O3)', lead: 'Partner utility' });
+  const w3 = b.wp('Field trials and evaluation', { objective: '(O3)', lead: 'EWU', effort: { [uos]: 10, [ewu]: 8, [sme]: 3 } });
   const t31 = b.task(w3, 'Pilot deployment in a district metered area', 9, 11);
   b.dep(t31, t23, 'SS');
-  b.del(t31, null, 11, 'Field trial report');
+  b.del(t31, null, 11, 'Field trial report', { lead: 'EWU' });
   const t32 = b.task(w3, 'Performance and cost-benefit evaluation', 11, 12);
   b.dep(t32, t31);
   b.del(t32, null, 12, 'Cost-benefit analysis');
-  b.ms(w3, 12, 'field validation complete');
+  b.ms(w3, 12, 'field validation complete', { verification: 'trial report signed off by the utility' });
 
-  const w4 = b.wp('Management, dissemination and impact', { code: '', colour: 'A5A5A5' });
+  const w4 = b.wp('Management, dissemination and impact', { code: '', colour: 'A5A5A5', effort: { [uos]: 6, [ewu]: 1, [sme]: 1 } });
   b.ev('KO', 'kick-off meeting', 1, { wpId: w4 });
   b.ev('SC', '', 5, { wpId: w4 });
   b.ev('SC', '', 9, { wpId: w4 });

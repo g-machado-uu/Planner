@@ -1,12 +1,10 @@
-// Risk table drawn as primitives (rectangles + wrapped text), paginated to a
-// given box. Used for ODP slides and for picture exports of the risk table.
+// A document table (risks, deliverables, milestones, person-months) drawn as
+// primitives (rectangles + wrapped text), paginated to a page. Used for ODP slides.
 
 import type { Project } from '../model/types';
-import { computeCodes } from '../model/codes';
-import { riskTable } from '../model/risk';
+import type { DocTable } from '../model/doc-table';
 import { PT_TO_MM, textWidth } from '../layout/measure';
-import { textOn, tint } from '../themes/colour';
-import { getRiskStyle } from '../themes/risk-styles';
+import { cellColours, getRiskStyle } from '../themes/risk-styles';
 import type { Prim, Scene } from './scene';
 
 export function wrap(text: string, widthMm: number, sizePt: number, bold = false): string[] {
@@ -25,9 +23,8 @@ export function wrap(text: string, widthMm: number, sizePt: number, bold = false
   return lines;
 }
 
-/** Scenes (pages) of the risk table in a box of `w` × `h` mm with margin `m`. */
-export function riskScenes(p: Project, pageW: number, pageH: number, m = 12, sizePt = 11): Scene[] {
-  const T = riskTable(p, computeCodes(p));
+/** Scenes (pages) of a table on a `pageW` × `pageH` mm page with margin `m`. */
+export function tableScenes(p: Project, T: DocTable, pageW: number, pageH: number, m = 12, sizePt = 11): Scene[] {
   const st = getRiskStyle(p.riskSettings.tableStyle);
   const fmm = sizePt * PT_TO_MM;
   const lineH = fmm * 1.2;
@@ -45,7 +42,7 @@ export function riskScenes(p: Project, pageW: number, pageH: number, m = 12, siz
   const scenes: Scene[] = [];
   let prims: Prim[] = [];
   let y = m;
-  const caption = p.riskSettings.caption;
+  const caption = T.caption;
   const newPage = () => {
     if (prims.length) scenes.push({ w: pageW, h: pageH, font: 'sans', fontMm: fmm, prims });
     prims = [];
@@ -82,13 +79,9 @@ export function riskScenes(p: Project, pageW: number, pageH: number, m = 12, siz
   newPage();
   rows.forEach((r, ri) => {
     if (y + r.h > pageH - m) newPage();
-    const style = r.row.map((c, ci) => {
-      const key = T.columns[ci].key;
-      if (c.fill) {
-        const fill = tint(c.fill, key === 'rating' ? st.ratingTint : st.levelTint);
-        return { fill, colour: textOn(fill), bold: c.bold };
-      }
-      return { fill: st.zebra && ri % 2 === 1 ? st.zebra : 'FFFFFF', colour: '1A1A1A', bold: c.bold };
+    const style = r.row.map((c) => {
+      const col = cellColours(c, st, ri, T.totals && ri === rows.length - 1);
+      return { fill: col.fill ?? 'FFFFFF', colour: col.text, bold: c.bold };
     });
     drawRow(r.lines, r.h, style);
   });

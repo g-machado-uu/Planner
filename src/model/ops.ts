@@ -138,3 +138,27 @@ export function clampAll(p: Project) {
   for (const d of p.deliverables) d.period = k(d.period);
   for (const e of p.events) e.period = k(e.period);
 }
+
+/** Copy a task (dates, lead, dependencies) right below the original. */
+export function duplicateTask(p: Project, id: Id): Id | null {
+  const i = p.tasks.findIndex((t) => t.id === id);
+  if (i < 0) return null;
+  const t = p.tasks[i];
+  const copy = { ...$snapshot(t), id: uid('t'), title: `${t.title} (copy)`, code: undefined };
+  p.tasks.splice(i + 1, 0, copy);
+  return copy.id;
+}
+
+export function duplicateMilestone(p: Project, id: Id): Id | null {
+  const i = p.milestones.findIndex((m) => m.id === id);
+  if (i < 0) return null;
+  const m = p.milestones[i];
+  const copy = { ...$snapshot(m), id: uid('ms'), title: `${m.title} (copy)`, code: undefined };
+  p.milestones.splice(i + 1, 0, copy);
+  return copy.id;
+}
+
+/** Plain copy of a value that may be a Svelte state proxy. */
+function $snapshot<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T;
+}

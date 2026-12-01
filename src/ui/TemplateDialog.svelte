@@ -1,65 +1,157 @@
 <script lang="ts">
+  import { FilePlus2, X } from '@lucide/svelte';
+  import { planChart } from '../layout/plan';
   import { TEMPLATES } from '../model/templates';
+  import { renderGanttSvg } from '../render/svg';
   import { store } from '../store/project.svelte';
 
-  let { onclose }: { onclose: () => void } = $props();
+  let { onclose, onchoose }: { onclose: () => void; onchoose?: () => void } = $props();
   let dialog: HTMLDialogElement;
   $effect(() => {
     dialog.showModal();
   });
 
+  // A cropped chart of each starter, without heading or legend.
+  const thumbs: Record<string, string> = {};
+  for (const t of TEMPLATES) {
+    if (t.id === 'blank') continue;
+    const s = t.make();
+    s.page.showHeading = false;
+    s.legend.show = false;
+    const { L, G } = planChart(s);
+    thumbs[t.id] = renderGanttSvg(s, L, G, { crop: true })[0];
+  }
+
   function choose(id: string) {
     const t = TEMPLATES.find((x) => x.id === id)!;
     store.replace(t.make());
     store.ui.tab = id === 'blank' ? 'project' : 'plan';
-    onclose();
+    store.ui.preview = 'gantt';
+    store.ui.collapsed = [];
+    onchoose?.();
+    dialog.close();
   }
 </script>
 
-<dialog bind:this={dialog} onclose={onclose} aria-labelledby="tpl-title">
-  <h2 id="tpl-title">Start a new plan</h2>
-  <p class="muted">Pick a starting point. Everything can be changed afterwards. Your current plan stays in Undo, but save it first if you want to keep it.</p>
+<dialog bind:this={dialog} {onclose} aria-labelledby="tpl-title" aria-describedby="tpl-desc">
+  <header>
+    <div>
+      <h2 id="tpl-title">Start a new plan</h2>
+      <p id="tpl-desc">Pick a starting point; all of it can be changed. Your current plan stays in Undo, but save it first if you want a copy.</p>
+    </div>
+    <button class="btn icon" aria-label="Close" title="Close" onclick={() => dialog.close()}><X size={18} /></button>
+  </header>
   <div class="grid">
     {#each TEMPLATES as t (t.id)}
       <button class="tpl" onclick={() => choose(t.id)}>
-        <strong>{t.name}</strong>
-        <span class="small muted">{t.description}</span>
+        <span class="thumb" class:blank={!thumbs[t.id]} aria-hidden="true">
+          {#if thumbs[t.id]}{@html thumbs[t.id]}{:else}<FilePlus2 size={30} />{/if}
+        </span>
+        <span class="name">{t.name}</span>
+        <span class="desc">{t.description}</span>
       </button>
     {/each}
   </div>
-  <div class="foot"><button onclick={() => dialog.close()}>Cancel</button></div>
 </dialog>
 
 <style>
   dialog {
-    border: none;
-    border-radius: 12px;
-    padding: 22px;
-    max-width: 640px;
-    width: calc(100% - 32px);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    width: min(760px, calc(100% - 32px));
+    max-height: calc(100% - 48px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-3);
+    background: var(--leaf);
+    color: var(--ink);
+    box-shadow: var(--lift-2);
+    overscroll-behavior: contain;
+  }
+  dialog[open] {
+    animation: rise 220ms var(--ease);
   }
   dialog::backdrop {
-    background: rgba(20, 25, 35, 0.45);
+    background: rgba(13, 20, 33, 0.5);
+  }
+  header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 22px 22px 0 24px;
+  }
+  header div {
+    flex: 1;
   }
   h2 {
-    margin: 0 0 6px;
+    margin: 0 0 4px;
+    font-size: 21px;
+    font-weight: 680;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0;
+    color: var(--ink-2);
+    max-width: 58ch;
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 10px;
-    margin: 14px 0;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+    padding: 18px 24px 24px;
   }
   .tpl {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    padding: 8px 8px 12px;
+    border: 0;
+    border-radius: var(--r-2);
+    background: var(--endpaper);
+    color: var(--ink);
     text-align: left;
-    padding: 12px;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    transition:
+      box-shadow 150ms var(--ease),
+      transform 150ms var(--ease);
   }
-  .foot {
+  .tpl:hover {
+    box-shadow: inset 0 0 0 2px var(--gilt-ring);
+  }
+  .tpl:active {
+    transform: scale(0.99);
+  }
+  .thumb {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: center;
+    height: 120px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+  .thumb:not(.blank) :global(svg) {
+    width: 100%;
+    height: auto;
+    align-self: flex-start;
+  }
+  .thumb.blank {
+    color: #8a93a3;
+  }
+  .name {
+    padding: 0 4px;
+    font-weight: 650;
+  }
+  .desc {
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
   }
 </style>

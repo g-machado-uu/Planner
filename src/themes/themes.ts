@@ -55,6 +55,8 @@ export interface Theme {
     /** Grey track behind every bar (pill style), or empty tiles (tiles shape). */
     track: string | null;
     codeBold: boolean;
+    /** Hatch task bars with a line pattern per work package (print themes). */
+    hatch?: boolean;
   };
   /** 'outline': white tag with coloured border and text. */
   deliverable: { shape: 'cell' | 'square' | 'circle' | 'outline'; tint: number };
@@ -161,13 +163,13 @@ const bands: Theme = {
 const mono: Theme = {
   id: 'mono',
   name: 'Monochrome print',
-  description: 'Greyscale and high-contrast, for black-and-white printing or strict funder templates.',
+  description: 'Greyscale and high-contrast, for black-and-white printing or strict funder templates. Each work package gets its own hatch pattern, so they stay apart without colour.',
   palette: 'mono',
   font: 'serif',
   header: { style: 'band', fill: 'E6E6E6', text: '000000', border: '000000', bold: true },
   grid: { border: '000000', h: 'BFBFBF', v: 'D0D0D0', vMajor: '000000', zebra: null, groupRule: null },
   wp: { shape: 'rect', tint: 1, height: 0.7, labelBold: true, labelUpper: false, labelStyle: 'plain', stripe: false },
-  task: { shape: 'rect', tint: 0.3, height: 0.7, border: true, track: null, codeBold: true },
+  task: { shape: 'rect', tint: 0.18, height: 0.7, border: true, track: null, codeBold: true, hatch: true },
   deliverable: { shape: 'cell', tint: 1 },
   milestone: { shape: 'diamond', colour: '000000', size: 0.8, labelBold: true },
   event: { fill: 'FFFFFF', border: '000000' },
@@ -213,6 +215,46 @@ const tiles: Theme = {
 };
 
 export const THEMES: Theme[] = [classic, manager, pill, timeline, bands, lanes, tiles, mono];
+
+/** Line patterns, one per work package (cycled). */
+export type Hatch = 'ne' | 'h' | 'nw' | 'v' | 'cross' | 'diag';
+export const HATCHES: Hatch[] = ['ne', 'h', 'nw', 'v', 'cross', 'diag'];
+/** Spacing between hatch lines and their width, in mm. */
+export const HATCH_GAP = 1.15;
+export const HATCH_WIDTH = 0.2;
+
+export function hatchFor(t: Theme, pattern: number): Hatch | null {
+  return t.task.hatch ? HATCHES[((pattern % HATCHES.length) + HATCHES.length) % HATCHES.length] : null;
+}
+
+/** Hatch line segments clipped to a rectangle (mm, y down). */
+export function hatchSegments(kind: Hatch, x0: number, y0: number, w: number, h: number, gap = HATCH_GAP): [number, number, number, number][] {
+  const x1 = x0 + w;
+  const y1 = y0 + h;
+  const out: [number, number, number, number][] = [];
+  const diag = (dir: 1 | -1) => {
+    // dir 1: x + y = c (rising to the right); dir -1: x - y = c (falling).
+    const step = gap * Math.SQRT2;
+    const cMin = dir === 1 ? x0 + y0 : x0 - y1;
+    const cMax = dir === 1 ? x1 + y1 : x1 - y0;
+    for (let c = cMin + step / 2; c < cMax; c += step) {
+      const lo = dir === 1 ? Math.max(x0, c - y1) : Math.max(x0, c + y0);
+      const hi = dir === 1 ? Math.min(x1, c - y0) : Math.min(x1, c + y1);
+      if (hi - lo > 0.05) out.push(dir === 1 ? [lo, c - lo, hi, c - hi] : [lo, lo - c, hi, hi - c]);
+    }
+  };
+  const hor = () => {
+    for (let y = y0 + gap / 2; y < y1; y += gap) out.push([x0, y, x1, y]);
+  };
+  const ver = () => {
+    for (let x = x0 + gap / 2; x < x1; x += gap) out.push([x, y0, x, y1]);
+  };
+  if (kind === 'ne' || kind === 'diag') diag(1);
+  if (kind === 'nw' || kind === 'diag') diag(-1);
+  if (kind === 'h' || kind === 'cross') hor();
+  if (kind === 'v' || kind === 'cross') ver();
+  return out;
+}
 
 /** Gap between period tiles (mm). */
 export function tileGap(periodW: number): number {

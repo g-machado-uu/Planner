@@ -36,7 +36,10 @@ export interface WorkPackage {
   /** Text shown after the code, e.g. "(O1)" objective link. */
   objective?: string;
   lead?: string;
+  /** Total effort when no partners are defined (person-months). */
   personMonths?: number;
+  /** Effort per partner (person-months), keyed by partner id. */
+  effort?: Record<Id, number>;
   /** Hex colour without '#'; empty = palette colour by position. */
   colour?: string;
   /** Override the bar span; by default the WP spans all its tasks. */
@@ -80,6 +83,17 @@ export interface Deliverable {
   wpId: Id | null;
   type: DeliverableType;
   dissemination?: 'PU' | 'SEN' | '';
+  /** Lead partner (short name or free text). */
+  lead?: string;
+}
+
+/** A partner (institution or company) in a funded proposal. */
+export interface Partner {
+  id: Id;
+  /** Short name used in tables, e.g. "UoS". */
+  short: string;
+  /** Full name, e.g. "University of Somewhere". */
+  name: string;
 }
 
 /** Short labelled markers: kick-off, meetings, papers (C1, J2), outreach. */
@@ -162,10 +176,15 @@ export interface RiskSettings {
 
 // ------------------------------------------------------- style and page ----
 
-export type FitStrategy = 'none' | 'compress' | 'scale' | 'split';
+/** 'merge': put tasks that follow each other on one row (T1.3/T1.4), then compress. */
+export type FitStrategy = 'none' | 'compress' | 'merge' | 'scale' | 'split';
+
+export type PaperId = 'a4' | 'a3' | 'a5' | 'b5' | 'letter' | 'legal' | 'tabloid' | 'custom';
 
 export interface PageSettings {
-  paper: 'a4' | 'letter';
+  paper: PaperId;
+  /** Size in mm when paper = 'custom' (either way round; orientation decides). */
+  custom: { w: number; h: number };
   orientation: 'portrait' | 'landscape';
   /** Margins in mm, should match the proposal document. */
   margins: { top: number; right: number; bottom: number; left: number };
@@ -208,6 +227,13 @@ export interface LegendSettings {
   note: string;
 }
 
+/** Captions of the extra tables (deliverables, milestones, person-months). */
+export interface TableSettings {
+  deliverables: { caption: string };
+  milestones: { caption: string };
+  effort: { caption: string };
+}
+
 export interface ProjectMeta {
   title: string;
   acronym: string;
@@ -231,8 +257,10 @@ export interface Project {
   events: ProjectEvent[];
   shaded: ShadedPeriod[];
   abbreviations: Abbreviation[];
+  partners: Partner[];
   risks: Risk[];
   riskSettings: RiskSettings;
+  tables: TableSettings;
   style: StyleSettings;
   header: HeaderSettings;
   page: PageSettings;

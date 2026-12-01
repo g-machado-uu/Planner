@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T10:40:00Z",
+  "title": "Design System: Planner",
+  "extensions": {
+    "colorMeta": {
+      "cloth": { "role": "primary", "displayName": "Buckram navy", "tonalRamp": ["#0A111D", "#0E1626", "#1B2A44", "#24365A", "#3A4F78", "#6A7DA1", "#B4BED0", "#EEF1F6"] },
+      "gilt": { "role": "primary", "displayName": "Gilt", "tonalRamp": ["#4A380E", "#7D5F18", "#A9842E", "#C8A24A", "#D4B05A", "#E2C67E", "#F0DFB2", "#FAF3E1"] },
+      "endpaper": { "role": "neutral", "displayName": "Endpaper" },
+      "desk": { "role": "neutral", "displayName": "Desk" },
+      "leaf": { "role": "neutral", "displayName": "Leaf" },
+      "well": { "role": "neutral", "displayName": "Well (inset controls)" },
+      "page": { "role": "neutral", "displayName": "Printed page (always white)" }
+    },
+    "typographyMeta": {
+      "section-title": { "displayName": "Section title", "purpose": "One per editor section." },
+      "spine": { "displayName": "Spine lettering", "purpose": "Work-package code on the card spine." }
+    },
+    "shadows": [
+      { "name": "lift", "value": "0 0 0 1px rgba(27,42,68,.08), 0 1px 2px rgba(27,42,68,.06), 0 2px 6px rgba(27,42,68,.04)", "purpose": "Panels and cards." },
+      { "name": "lift-2", "value": "0 0 0 1px rgba(27,42,68,.08), 0 4px 12px rgba(27,42,68,.1), 0 12px 32px rgba(27,42,68,.1)", "purpose": "Menus, dialogs, notices." },
+      { "name": "page", "value": "0 1px 3px rgba(0,0,0,.12), 0 8px 28px rgba(27,42,68,.14)", "purpose": "The white page on the desk." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "All state transitions (150–220 ms); disabled under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "tabs-wrap", "value": "1240px" },
+      { "name": "stack", "value": "960px" },
+      { "name": "icon-buttons", "value": "720px" },
+      { "name": "row-wrap (container)", "value": "380px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Save button",
+      "kind": "button",
+      "refersTo": "button-save",
+      "description": "The only gilt button, in the cloth header.",
+      "html": "<div class=\"ds-cloth\"><button class=\"ds-save\">Save</button></div>",
+      "css": ".ds-cloth{background:#1B2A44;padding:12px}.ds-save{height:34px;padding:0 12px;border:0;border-radius:6px;background:#C8A24A;color:#1B2A44;font-weight:600;cursor:pointer;transition:filter 150ms cubic-bezier(.23,1,.32,1),transform 150ms}.ds-save:hover{filter:brightness(1.06)}.ds-save:active{transform:scale(.97)}.ds-save:focus-visible{outline:2px solid #E2C67E;outline-offset:2px}"
+    },
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action inside a section (e.g. Download LaTeX).",
+      "html": "<button class=\"ds-primary\">Download LaTeX (.zip)</button>",
+      "css": ".ds-primary{height:32px;padding:0 12px;border:1px solid #1B2A44;border-radius:6px;background:#1B2A44;color:#EEF1F6;font-weight:560;cursor:pointer;transition:background-color 150ms}.ds-primary:hover{background:#24365A}.ds-primary:focus-visible{outline:2px solid #A9842E;outline-offset:2px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Inset well with a gilt focus.",
+      "html": "<label class=\"ds-field\">Short title<input class=\"ds-input\" value=\"Sensor design\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:560;color:#485166}.ds-input{height:32px;padding:0 9px;border:1px solid rgba(27,42,68,.2);border-radius:6px;background:#F6F7F9;color:#1A1F29;font-size:14px}.ds-input:hover{border-color:rgba(27,42,68,.32)}.ds-input:focus-visible{outline:none;border-color:#A9842E;box-shadow:0 0 0 3px rgba(200,162,74,.16);background:#fff}"
+    },
+    {
+      "name": "Period cell",
+      "kind": "custom",
+      "refersTo": "period-cell",
+      "description": "Short period label over a native select.",
+      "html": "<span class=\"ds-period\">Q3</span>",
+      "css": ".ds-period{display:inline-flex;align-items:center;width:4.4em;height:32px;padding:0 22px 0 9px;border:1px solid rgba(27,42,68,.2);border-radius:6px;background:#F6F7F9;font-weight:560;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Work-package card",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Leaf card with a cloth spine in the WP colour.",
+      "html": "<article class=\"ds-wp\"><div class=\"ds-spine\"><span>WP1</span></div><div class=\"ds-body\"><strong>Sensor design and modelling</strong><p>Q1–Q6 · lead UoS · 22 person-months</p></div></article>",
+      "css": ".ds-wp{display:grid;grid-template-columns:34px 1fr;border-radius:10px;background:#fff;overflow:clip;box-shadow:0 0 0 1px rgba(27,42,68,.08),0 1px 2px rgba(27,42,68,.06),0 2px 6px rgba(27,42,68,.04)}.ds-spine{background:#ED7D31;color:#fff;display:flex;justify-content:center;padding:14px 0}.ds-spine span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11.5px;font-weight:750;letter-spacing:.16em}.ds-body{padding:10px 12px}.ds-body strong{font-size:15.5px}.ds-body p{margin:4px 0 0;font-size:12.5px;color:#5F687A}"
+    },
+    {
+      "name": "Fit status",
+      "kind": "chip",
+      "refersTo": "status-ok",
+      "description": "Preview bar status pill.",
+      "html": "<span class=\"ds-status\">Fits on one page</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#E2F1E8;color:#1F6B45;font-weight:650;font-size:13px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The bound thesis",
+    "overview": "A navy buckram shell holds the work; gilt marks only what is current, chosen or measured; each work package is a spine on the shelf. The editor is quiet endpaper, and the chart page stays white as the printed page.",
+    "keyCharacteristics": ["Cloth header and dark ground", "Gilt for current, chosen, measured", "WP spines", "Fixed tabular cells", "Row tools on hover or focus", "Page-budget rule beside a white page"],
+    "rules": [
+      { "name": "The gilt rule", "body": "Gilt marks what is current, chosen or measured, and nothing else.", "section": "colors" },
+      { "name": "The white page rule", "body": "The chart page is white in every appearance.", "section": "colors" }
+    ],
+    "dos": ["Do keep row columns fixed.", "Do offer Undo instead of confirmations.", "Do bundle every asset."],
+    "donts": ["Don't tint the chart page.", "Don't use side stripes on rounded cards.", "Don't load anything from the network."]
+  }
+}

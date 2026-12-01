@@ -9,7 +9,7 @@ import { arrowRoute, type RoutePoint } from '../../layout/arrows';
 import { buildLegend, type LegendItem } from '../../layout/legend';
 import { PT_TO_MM, textWidth } from '../../layout/measure';
 import { normHex, shade, textOn, tint } from '../../themes/colour';
-import { milestoneAnchor, tileGap, type Theme } from '../../themes/themes';
+import { hatchFor, HATCH_GAP, HATCH_WIDTH, milestoneAnchor, tileGap, type Hatch, type Theme } from '../../themes/themes';
 import { barLabelGap } from '../../layout/geometry';
 import { num, tex } from './escape';
 
@@ -86,6 +86,15 @@ export function ganttStyDefs(t: Theme, G: Geometry, book: ColourBook): string {
   const taskBorder = t.task.border ? ', draw=#1!65!black, line width=.4pt' : '';
   const wpBorder = t.wp.shape === 'rect' || t.wp.shape === 'rounded' ? ', draw=#1!65!black, line width=.4pt' : '';
   const dshape = t.deliverable.shape === 'circle' ? 'pill' : t.deliverable.shape === 'square' ? 'rounded' : 'rect';
+  const hatchDefs = t.task.hatch
+    ? `\\usetikzlibrary{patterns.meta}
+% Hatch patterns, one per work package (monochrome printing).
+\\tikzset{
+${(Object.entries(HATCH_TIKZ) as [Hatch, string][]).map(([k, v]) => `  planner hatch ${k}/.style={pattern={${v}}, pattern color=#1},`).join('\n')}
+}
+\\newcommand\\plannerhatchswatch[1]{\\tikz[baseline=-.1em]{\\path[planner task=#1, rounded corners=0pt] (0,0) rectangle (1.5em,.62em); \\path[planner hatch ne=#1!80!black] (0,0) rectangle (1.5em,.62em);}}
+`
+    : '';
   return `% ---------------------------------------------------------------- Gantt --
 \\newlength\\plannerlabelwidth
 \\newlength\\plannerextrawidth
@@ -130,8 +139,13 @@ export function ganttStyDefs(t: Theme, G: Geometry, book: ColourBook): string {
 \\newcommand\\plannerarrowswatch{\\tikz[baseline=-.1em]\\draw[planner arrow] (0,.31em) -- (1.5em,.31em);}
 \\newcommand\\plannerdumbbellswatch[1]{\\tikz[baseline=-.1em]{\\draw[#1, line width=.18em] (.25em,.31em) -- (1.25em,.31em); \\filldraw[fill=#1, draw=white, line width=.4pt] (.25em,.31em) circle[radius=.25em] (1.25em,.31em) circle[radius=.25em];}}
 \\newcommand\\plannertilesswatch[1]{\\tikz[baseline=-.1em]\\path[#1, rounded corners=.1em] (0,0) rectangle (.7em,.62em) (.8em,0) rectangle (1.5em,.62em);}
-`;
+${hatchDefs}`;
 }
+
+const L_ = (angle: number) => `Lines[angle=${angle}, distance=${HATCH_GAP}mm, line width=${HATCH_WIDTH}mm]`;
+const H_ = (angle: number) => `Hatch[angle=${angle}, distance=${HATCH_GAP}mm, line width=${HATCH_WIDTH}mm]`;
+/** patterns.meta equivalents of the scene's hatch kinds. */
+const HATCH_TIKZ: Record<Hatch, string> = { ne: L_(45), h: L_(0), nw: L_(-45), v: L_(90), cross: H_(0), diag: H_(45) };
 
 /** Relative TikZ path for a milestone marker of half-height `h` em. */
 function diamondPath(shape: string, h: number): string {
@@ -363,6 +377,8 @@ function bar(ctx: Ctx, r: LRow, b: LBar, y: number, key: string) {
     out.push(`\\filldraw[fill=${fill}, draw=white, line width=.9pt] ${pt(b.from, y)} circle[radius=${num(hm * 0.36, 2)}mm] ${pt(b.to, y)} circle[radius=${num(hm * 0.36, 2)}mm];`);
   } else {
     out.push(`\\draw[planner ${isWp ? 'wp' : 'task'}=${col}] ${pt(b.from, y - h / 2)} rectangle ${pt(b.to, y + h / 2)};`);
+    const hk = !isWp && shape === 'rect' ? hatchFor(t, r.pattern) : null;
+    if (hk) out.push(`\\path[planner hatch ${hk}=${col}!80!black] ${pt(b.from, y - h / 2, 0.1)} rectangle ${pt(b.to, y + h / 2, -0.1)};`);
   }
   const side = G.barLabels.get(key);
   const gap = barLabelGap(t, b.kind, G.rowH);
@@ -420,7 +436,9 @@ function legendItem(it: LegendItem, book: ColourBook, t: Theme): string {
     if (k === 'wp') sw = `\\plannerswatch{planner wp=${col}}`;
     else if (k === 'task')
       sw =
-        t.task.shape === 'dumbbell'
+        t.task.hatch
+          ? `\\plannerhatchswatch{${col}}`
+          : t.task.shape === 'dumbbell'
           ? `\\plannerdumbbellswatch{${col}}`
           : t.task.shape === 'tiles'
             ? `\\plannertilesswatch{planner task=${col}}`

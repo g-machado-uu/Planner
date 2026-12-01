@@ -66,8 +66,14 @@ export function emptyProject(mode: Mode = 'complete'): Project {
     events: [],
     shaded: [],
     abbreviations: [],
+    partners: [],
     risks: [],
     riskSettings: defaultRiskSettings(),
+    tables: {
+      deliverables: { caption: 'List of deliverables' },
+      milestones: { caption: 'List of milestones' },
+      effort: { caption: 'Effort per work package (person-months)' },
+    },
     style: {
       themeId: 'classic',
       paletteId: 'office',
@@ -78,6 +84,7 @@ export function emptyProject(mode: Mode = 'complete'): Project {
     header: { top: 'projectYear', topDates: true, bottom: mode === 'complete' ? 'index' : 'calendar' },
     page: {
       paper: 'a4',
+      custom: { w: 210, h: 297 },
       orientation: 'landscape',
       margins: { top: 20, right: 20, bottom: 20, left: 20 },
       fontSizePt: 11,

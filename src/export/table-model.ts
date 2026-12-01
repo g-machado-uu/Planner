@@ -8,6 +8,7 @@ import type { Geometry } from '../layout/geometry';
 import { buildLegend, type LegendItem } from '../layout/legend';
 import { textWidth } from '../layout/measure';
 import { shade, textOn, tint } from '../themes/colour';
+import { hatchFor, type Hatch } from '../themes/themes';
 
 export interface GridCell {
   text: string;
@@ -16,6 +17,9 @@ export interface GridCell {
   bold?: boolean;
   /** Columns spanned (header cells). */
   span?: number;
+  /** Hatch pattern over `fill`, drawn in `patternColour` (Word only). */
+  pattern?: Hatch;
+  patternColour?: string;
   align?: 'left' | 'center';
 }
 
@@ -92,7 +96,14 @@ export function ganttGrid(p: Project, L: GanttLayout, G: Geometry): GanttGrid {
       const isWp = b.kind === 'wp';
       const taskTint = t.task.shape === 'dumbbell' ? 0.4 : Math.max(t.task.tint, 0.28);
       const fill = tint(r.colour, isWp ? Math.max(t.wp.tint, 0.55) : taskTint);
-      for (let i = Math.max(0, b.from); i < Math.min(n, b.to); i++) period[i].fill = fill;
+      const hk = isWp ? null : hatchFor(t, r.pattern);
+      for (let i = Math.max(0, b.from); i < Math.min(n, b.to); i++) {
+        period[i].fill = fill;
+        if (hk) {
+          period[i].pattern = hk;
+          period[i].patternColour = shade(r.colour, 0.8);
+        }
+      }
     }
     for (const m of r.markers) {
       if (m.kind === 'milestone') {

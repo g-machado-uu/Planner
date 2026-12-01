@@ -10,8 +10,7 @@ import { TEMPLATES } from '../src/model/templates';
 import { THEMES } from '../src/themes/themes';
 import { latexBundle } from '../src/export/latex/bundle';
 import { defaultLatexOptions } from '../src/export/latex/gantt-tex';
-import { buildLayout } from '../src/layout/gantt-layout';
-import { computeGeometry } from '../src/layout/geometry';
+import { planChart } from '../src/layout/plan';
 
 const args = process.argv.slice(2);
 const engines = ['pdflatex', ...(args.includes('--lua') ? ['lualatex'] : [])];
@@ -29,10 +28,10 @@ for (const tpl of TEMPLATES) {
         p.style.themeId = theme.id;
         p.page.orientation = orientation;
         p.riskSettings.showMatrix = true;
-        const expectedPages = computeGeometry(p, buildLayout(p)).pages.length;
+        const expectedPages = planChart(p).G.pages.length;
         const dir = join(root, `${tpl.id}-${theme.id}-${orientation}-${engine}`);
         // Gantt only, to count pages.
-        for (const f of latexBundle(p, { ...defaultLatexOptions(), gantt: true, risks: false })) {
+        for (const f of latexBundle(p, { ...defaultLatexOptions(), gantt: true, tables: [] })) {
           mkdirSync(dirname(join(dir, f.path)), { recursive: true });
           writeFileSync(join(dir, f.path), f.content);
         }
@@ -73,7 +72,7 @@ for (const tpl of TEMPLATES) {
     p.riskSettings.tableStyle = style;
     p.riskSettings.columns = ['code', 'description', 'wps', 'likelihood', 'impact', 'rating', 'mitigation'];
     const dir = join(root, `${tpl.id}-risks-${style}`);
-    for (const f of latexBundle(p, { ...defaultLatexOptions(), gantt: false, risks: true })) {
+    for (const f of latexBundle(p, { ...defaultLatexOptions(), gantt: false, tables: ['risks', 'deliverables', 'milestones', 'effort'] })) {
       mkdirSync(dirname(join(dir, f.path)), { recursive: true });
       writeFileSync(join(dir, f.path), f.content);
     }

@@ -25,7 +25,7 @@ describe('LaTeX', () => {
     expect(tex('R&D 50% #1 a_b {x} ~ ^ \\')).toBe('R\\&D 50\\% \\#1 a\\_b \\{x\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}');
   });
   it('produces a clean, includable bundle', () => {
-    const files = latexBundle(epsrcProject(), { ...defaultLatexOptions(), gantt: true, risks: true });
+    const files = latexBundle(epsrcProject(), { ...defaultLatexOptions(), gantt: true, tables: ['risks', 'deliverables', 'milestones', 'effort'] });
     const byPath = Object.fromEntries(files.map((f) => [f.path, f.content]));
     expect(Object.keys(byPath)).toEqual(expect.arrayContaining(['planner/planner.sty', 'planner/gantt.tex', 'planner/risks.tex', 'example-main.tex']));
     expect(byPath['planner/planner.sty']).toContain('\\ProvidesPackage{planner/planner}');
@@ -37,7 +37,7 @@ describe('LaTeX', () => {
   it('respects portrait, the folder name and a separate legend', () => {
     const p = phdProject();
     p.page.orientation = 'portrait';
-    const files = latexBundle(p, { ...defaultLatexOptions(), folder: 'figs/plan', legend: 'separate', gantt: true, risks: false });
+    const files = latexBundle(p, { ...defaultLatexOptions(), folder: 'figs/plan', legend: 'separate', gantt: true, tables: [] });
     const gantt = files.find((f) => f.path === 'figs/plan/gantt.tex')!.content;
     expect(gantt).not.toContain('landscape');
     expect(gantt).not.toContain('% legend');
@@ -48,18 +48,18 @@ describe('LaTeX', () => {
 describe('Office and OpenDocument', () => {
   const p = epsrcProject();
   it('writes a valid DOCX (table form)', async () => {
-    const { out } = await xmlParts(await exportDocx(p, { gantt: 'table', risks: true }));
+    const { out } = await xmlParts(await exportDocx(p, { gantt: 'table', tables: ['risks', 'deliverables', 'milestones', 'effort'] }));
     expect(Object.values(out).every(wellFormed)).toBe(true);
     expect(out['word/document.xml']).toContain('w:shd');
     expect(out['word/document.xml']).toContain('w:orient="landscape"');
   });
   it('writes a valid PPTX with one slide per page plus risks', async () => {
-    const { z, out } = await xmlParts(await exportPptx(p, { gantt: true, risks: true }));
+    const { z, out } = await xmlParts(await exportPptx(p, { gantt: true, tables: ['risks', 'deliverables', 'milestones', 'effort'] }));
     expect(Object.values(out).every(wellFormed)).toBe(true);
     expect(Object.keys(z.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length).toBeGreaterThanOrEqual(2);
   });
   it('writes valid ODT and ODP packages', async () => {
-    for (const b of [await exportOdt(p, { gantt: 'table', risks: true }), await exportOdp(p, { gantt: true, risks: true })]) {
+    for (const b of [await exportOdt(p, { gantt: 'table', tables: ['risks', 'deliverables', 'milestones', 'effort'] }), await exportOdp(p, { gantt: true, tables: ['risks', 'deliverables', 'milestones', 'effort'] })]) {
       const { z, out } = await xmlParts(b);
       expect(Object.values(out).every(wellFormed)).toBe(true);
       // The mimetype entry must come first and be stored uncompressed.

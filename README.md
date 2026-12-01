@@ -1,60 +1,147 @@
 # Planner
 
-Planner makes Gantt charts and risk tables for research proposals, PhD plans and
-final-year projects. You see the result as you type, and it fits on one A4 page.
-You can export it to **LaTeX, Word, PowerPoint, OpenDocument (LibreOffice), SVG
-and PNG**.
+Planner makes the work-plan figures and tables for research proposals, PhD plans and
+final-year projects: a **Gantt chart**, a **risk register** and the **deliverables,
+milestones and person-months tables** that funders ask for. You see the page as you
+type, and Planner tells you whether it still fits on one page at the funder's minimum
+font size. Export to **LaTeX, Word, PowerPoint, OpenDocument (LibreOffice), SVG and
+PNG**.
 
-## Using Planner (no installation)
+It runs in your web browser, works offline and sends nothing anywhere.
 
-1. Download **`Planner.html`**.
-2. Double-click it. It opens in your web browser (Firefox, Chrome, Edge or Safari)
-   and works offline. Nothing is sent anywhere.
-3. Pick a starting point (research grant, PhD plan, final-year project or blank).
-4. Fill in the **Work plan**: add work packages (or phases), then tasks, deliverables
-   and milestones. Use **Depends on** to link tasks, including across work packages.
-5. Choose a look in **Style & page**. Set the page to match your proposal: A4,
-   portrait or landscape, margins and the funder's minimum font size. The badge
-   above the preview tells you whether the chart fits on one page.
-6. Add your **Risks** if you need a risk register or risk matrix.
-7. Use **Export** to download the format you need.
+![The work plan on the left, the printed page on the right](docs/screenshots/work-plan.png)
 
-Your work is kept in the browser automatically. Use **Save** to keep a
-`.planner.json` file that you can reopen later or send to a colleague with **Open…**.
+## Getting Planner
 
-### LaTeX
+There are two ways, and they are the same app.
+
+- **One file, nothing to install.** Download **`Planner.html`** and double-click it.
+  It opens in Firefox, Chrome, Edge or Safari and works offline. Keep it with your
+  proposal or send it to a co-applicant.
+- **As an app on your computer.** If Planner is published on a website (for
+  example your department's), open that address in Chrome or Edge and click
+  **Install** in Planner's top bar, or the install icon in the address bar. Planner
+  then has its own window and appears in your applications menu (Start menu,
+  Launchpad, GNOME/KDE launcher). It still works offline. Installed Planner can also
+  open `.planner.json` files straight from your file manager.
+
+## A quick tour
+
+1. **Pick a starting point:** research grant, PhD plan, final-year project or blank.
+   Every example is dummy data, so replace it freely.
+
+   ![Start a new plan](docs/screenshots/new.png)
+
+2. **Work plan.** Add work packages (or phases), tasks, deliverables and milestones.
+   Each work package is a card with a coloured spine; click the spine to fold it.
+   *Simple* mode is a plain list of tasks and deadlines, ideal for students;
+   *Complete* mode adds numbering, deliverables and leads, as funders expect.
+
+   ![Simple mode for student projects](docs/screenshots/student.png)
+
+3. **Edit on the page.** Drag a bar on the preview to move it, or drag its ends to
+   change its dates. A tooltip shows the dates, and Esc cancels. You can also use
+   the keyboard: Tab to a bar, then the arrow keys move it, Shift + arrows change
+   its end, and Enter opens it in the editor. Whatever you are editing is
+   highlighted on the page.
+
+   ![The selected task is highlighted on the page](docs/screenshots/selected.png)
+
+4. **Does it fit?** The badge above the page says *Fits on one page* or *Too long
+   by … mm*, with the space used ("143 of 170 mm"). A gold rule beside the page
+   shows the same thing. Notes under the badge point to anything to fix. In
+   **Style & page → If it does not fit**, Planner can let short tasks that follow
+   each other share a row ("T1.3/T1.4"), tighten rows and reduce the font (never
+   below the funder's minimum), shrink the chart, or split it over pages.
+
+   ![Too long: the notes and the red end of the page rule](docs/screenshots/checks.png)
+
+5. **Risks and tables.** Add risks with likelihood, impact and mitigation (3 or 5
+   levels, with an optional risk matrix). In **Tables**, enter person-months per work
+   package and partner. Totals add up as you type, and the deliverables and
+   milestones tables are built from the plan.
+
+   ![Person-months by partner](docs/screenshots/tables.png)
+
+6. **Style & page.** Eight looks (including *Monochrome print* with hatched bars for
+   black-and-white printing), colour palettes including a colour-blind-safe one,
+   and the page: A4, A3, A5, B5, US Letter, US Legal, Tabloid or **any custom size**,
+   portrait or landscape, margins and font sizes.
+
+   ![Looks and colours](docs/screenshots/style.png)
+
+7. **Export.** Tick what you need (chart, risks, deliverables, milestones,
+   person-months) and pick a format.
+
+   ![Export](docs/screenshots/export.png)
+
+Planner also has a **dark mode** (the sun/moon button; the page itself stays white,
+as it will be printed), and it works on tablets and phones.
+
+![Dark mode](docs/screenshots/work-plan-dark.png)
+
+## Saving your work
+
+Your work is kept in the browser automatically, so closing the tab loses nothing.
+To keep a proper copy, use **Save**: you get a `.planner.json` file that you can
+reopen with **Open** or send to a colleague. In Chrome and Edge, Save writes to the
+same file each time (and **Ctrl+Shift+S** saves under a new name); other browsers
+put a copy in your Downloads folder.
+
+Deleted something by mistake? Click **Undo** in the notice that appears, or press
+**Ctrl+Z**.
+
+## LaTeX
 
 The LaTeX export is a `.zip` with a `planner` folder. Copy the folder next to your
-main `.tex` file. Then add one line to the preamble:
+main `.tex` file and add one line to the preamble:
 
 ```latex
 \usepackage{planner/planner}
 ```
 
-and put the chart where you want it:
+Then put each item where you want it:
 
 ```latex
 \input{planner/gantt}
-\input{planner/risks}   % if you exported a risk table
+\input{planner/risks}          % risk register (and planner/risk-matrix)
+\input{planner/deliverables}   % list of deliverables
+\input{planner/milestones}     % list of milestones
+\input{planner/effort}         % person-months
 ```
 
-The chart fills the text width and uses your document's font and size. A landscape
-chart goes on its own rotated page inside a portrait document. `example-main.tex` in
-the zip is a complete example.
+The Export section shows exactly these lines for what you ticked. The chart fills
+the text width and uses your document's font and size, so the funder's font rules
+still hold. A landscape chart goes on its own rotated page inside a portrait
+document. `example-main.tex` in the zip is a complete example that compiles with
+pdfLaTeX or LuaLaTeX.
 
-### Word and OpenDocument
+## Word, OpenDocument and slides
 
-Choose **Editable table** to get a table with shaded cells that co-applicants can
-edit. Choose **Picture** to get an exact copy of the preview, including the
-dependency arrows.
+For documents, choose **Editable table** (shaded cells that co-applicants can edit)
+or **Picture** (an exact copy of the preview, including dependency arrows). The
+tables follow the chart, numbered and captioned. Slides use the page size from
+Style & page and put each table on its own slide.
+
+## On phones
+
+![Planner on a phone](docs/screenshots/phone.png)
 
 ## For developers
 
 ```sh
 npm install
 npm run dev        # live development
-npm test           # unit, export and UI tests
-npm run build      # → dist/Planner.html (single self-contained file)
+npm test           # model, layout, export and UI tests
+npm run check      # types and accessibility (must be clean)
+npm run build      # → dist/Planner.html (one offline file)
+                   #   and dist/web/ (installable version for any static host)
 ```
 
-See `CLAUDE.md` for the architecture, conventions and roadmap.
+To publish the installable version, copy the contents of `dist/web/` to any static
+web host that serves HTTPS (a university web space, GitHub Pages, Netlify…). Nothing
+else is needed: the folder holds the app, its manifest, icons and offline cache.
+
+The screenshots in this README come from `node scripts/screenshots.mjs` (headless
+Firefox) after a build. See `CLAUDE.md` for the architecture, conventions and
+roadmap, and `DESIGN.md` for the visual design system.

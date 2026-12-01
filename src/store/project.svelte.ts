@@ -3,8 +3,9 @@
 // `store.track()` (called from an $effect in App) records history snapshots.
 
 import { migrate, ProjectFileError } from '../model/migrate';
+import type { TableId } from '../model/doc-table';
 import { epsrcProject } from '../model/templates';
-import type { Project } from '../model/types';
+import type { Id, Project } from '../model/types';
 
 const KEY = 'planner.autosave.v1';
 const UI_KEY = 'planner.ui.v1';
@@ -19,20 +20,50 @@ function loadSaved(): Project | null {
   }
 }
 
+export type Tab = 'project' | 'plan' | 'risks' | 'tables' | 'style' | 'export';
+export type PreviewView = 'gantt' | TableId;
+export type Appearance = 'system' | 'light' | 'dark';
+
 export interface UiState {
-  tab: 'project' | 'plan' | 'risks' | 'style' | 'export';
-  preview: 'gantt' | 'risks';
+  tab: Tab;
+  preview: PreviewView;
   zoom: number;
   welcomeSeen: boolean;
+  appearance: Appearance;
+  /** Work packages folded to their spine in the editor. */
+  collapsed: string[];
 }
 
+export const TAB_IDS: Tab[] = ['project', 'plan', 'risks', 'tables', 'style', 'export'];
+const PREVIEWS: PreviewView[] = ['gantt', 'risks', 'deliverables', 'milestones', 'effort'];
+
 function loadUi(): UiState {
-  const base: UiState = { tab: 'plan', preview: 'gantt', zoom: 0, welcomeSeen: false };
+  const base: UiState = { tab: 'plan', preview: 'gantt', zoom: 0, welcomeSeen: false, appearance: 'system', collapsed: [] };
+  let out = base;
   try {
-    return { ...base, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') };
+    out = { ...base, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') };
   } catch {
-    return base;
+    /* storage unavailable */
   }
+  // Deep links: #tab=style&view=deliverables
+  try {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const tab = h.get('tab') as Tab | null;
+    const view = h.get('view') as PreviewView | null;
+    if (tab && TAB_IDS.includes(tab)) out.tab = tab;
+    if (view && PREVIEWS.includes(view)) out.preview = view;
+  } catch {
+    /* no location (tests) */
+  }
+  if (!TAB_IDS.includes(out.tab)) out.tab = 'plan';
+  if (!PREVIEWS.includes(out.preview)) out.preview = 'gantt';
+  return out;
+}
+
+/** What is selected in the editor and highlighted on the page. */
+export interface Selection {
+  kind: 'task' | 'wp' | 'milestone' | 'deliverable' | 'event';
+  id: Id;
 }
 
 class Store {
@@ -43,7 +74,14 @@ class Store {
   canUndo = $state(false);
   canRedo = $state(false);
   savedAt = $state<Date | null>(null);
-  message = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
+  message = $state<{ text: string; kind: 'info' | 'error'; action?: { label: string; run: () => void } } | null>(null);
+  selected = $state<Selection | null>(null);
+  /** Increments when the selection should be scrolled into view in the editor. */
+  reveal = $state(0);
+  /** Name of the file the project was opened from or saved to (if known). */
+  fileName = $state<string | null>(null);
+  /** True while a bar is being dragged: history waits for the drop. */
+  private gesture = false;
 
   private past: string[] = [];
   private future: string[] = [];
@@ -53,6 +91,7 @@ class Store {
 
   /** Called on every change; snapshots are debounced into history. */
   track(json: string) {
+    if (this.gesture) return;
     if (this.restoring) {
       this.restoring = false;
       this.current = json;
@@ -83,6 +122,37 @@ class Store {
     } catch {
       /* storage unavailable (private window): the project file is the source of truth */
     }
+  }
+
+  /** Delete something and offer "Undo" in a notice, instead of asking first.
+   *  The notice's Undo only applies while nothing else has changed. */
+  removed(text: string, fn: () => void) {
+    const before = JSON.stringify(this.project);
+    fn();
+    const after = JSON.stringify(this.project);
+    this.notify(text, 'info', {
+      label: 'Undo',
+      run: () => {
+        if (JSON.stringify(this.project) === after) this.project = JSON.parse(before) as Project;
+        else this.notify('Other changes were made since. Use Undo in the top bar to step back.', 'error');
+      },
+    });
+  }
+
+  /** Start a drag: changes until endGesture() become one undo step. */
+  beginGesture() {
+    this.gesture = true;
+  }
+
+  endGesture() {
+    this.gesture = false;
+    this.track(JSON.stringify(this.project));
+  }
+
+  /** Select an item; `reveal` also scrolls the editor to it. */
+  select(sel: Selection | null, reveal = false) {
+    this.selected = sel;
+    if (reveal && sel) this.reveal++;
   }
 
   saveUi() {
@@ -126,20 +196,26 @@ class Store {
     this.project = p;
   }
 
-  openText(text: string) {
+  openText(text: string, name?: string): boolean {
     try {
       this.replace(migrate(JSON.parse(text)));
-      this.notify('Project opened.');
+      this.fileName = name ?? null;
+      this.notify(name ? `Opened ${name}.` : 'Project opened.');
     } catch (e) {
       this.notify(e instanceof ProjectFileError ? e.message : 'Could not read that file. Is it a .planner.json project?', 'error');
+      return false;
     }
+    return true;
   }
 
-  notify(text: string, kind: 'info' | 'error' = 'info') {
-    this.message = { text, kind };
-    setTimeout(() => {
-      if (this.message?.text === text) this.message = null;
-    }, kind === 'error' ? 7000 : 3500);
+  notify(text: string, kind: 'info' | 'error' = 'info', action?: { label: string; run: () => void }) {
+    this.message = { text, kind, action };
+    setTimeout(
+      () => {
+        if (this.message?.text === text) this.message = null;
+      },
+      action ? 12000 : kind === 'error' ? 7000 : 3500,
+    );
   }
 }
 

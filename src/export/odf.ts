@@ -3,15 +3,14 @@
 
 import JSZip from 'jszip';
 import type { Project } from '../model/types';
-import { buildLayout } from '../layout/gantt-layout';
-import { computeGeometry, PAPER } from '../layout/geometry';
+import { planChart } from '../layout/plan';
+import { paperSize, portraitTextWidth } from '../layout/paper';
 import { computeCodes } from '../model/codes';
-import { riskTable } from '../model/risk';
+import { docTable, hasTable, type DocTable, type TableId } from '../model/tables';
 import { PT_TO_MM, textWidth } from '../layout/measure';
 import { buildScenes, type Prim, type Scene } from '../render/scene';
-import { riskScenes } from '../render/risk-scene';
-import { textOn, tint } from '../themes/colour';
-import { getRiskStyle } from '../themes/risk-styles';
+import { tableScenes } from '../render/table-scene';
+import { cellColours, getRiskStyle } from '../themes/risk-styles';
 import type { OfficeOptions } from './docx';
 import { ganttGrid, type GanttGrid, type GridCell } from './table-model';
 
@@ -140,14 +139,17 @@ function odtHeading(S: Styles, g: GanttGrid, contentW: number, masterStyle: stri
   return `<text:p text:style-name="${tabbed}"><text:span text:style-name="${t(true)}">${x(g.heading.left)}</text:span>${g.heading.stacked ? '<text:line-break/>' : '<text:tab/>'}<text:span text:style-name="${t(true)}">${x(g.heading.right)}</text:span></text:p><text:p text:style-name="${ps}">${second}</text:p>`;
 }
 
-function odtRisks(S: Styles, p: Project, masterStyle: string): string {
-  const T = riskTable(p, computeCodes(p));
+function odtTable(S: Styles, p: Project, T: DocTable, number: number, masterStyle: string | null): string {
   const st = getRiskStyle(p.riskSettings.tableStyle);
-  const m = p.page.margins;
-  const W = (p.page.paper === 'letter' ? 215.9 : 210) - m.left - m.right;
+  const W = portraitTextWidth(p.page);
   const size = Math.min(11, p.page.fontSizePt);
   const g = { font: 'Arial', size };
-  const capStyle = S.add('paragraph', 'P', '<style:paragraph-properties fo:text-align="center" fo:margin-bottom="2mm"/>', ` style:master-page-name="${masterStyle}"`);
+  const capStyle = S.add(
+    'paragraph',
+    'P',
+    `<style:paragraph-properties fo:text-align="center" fo:margin-top="${number > 1 ? '4mm' : '0mm'}" fo:margin-bottom="2mm" fo:keep-with-next="always"/>`,
+    masterStyle ? ` style:master-page-name="${masterStyle}"` : '',
+  );
   const ts = S.add('table', 'Ta', `<style:table-properties style:width="${mm(W)}" table:align="left"/>`);
   const cols = T.columns.map((c) => `<table:table-column table:style-name="${S.add('table-column', 'Co', `<style:table-column-properties style:column-width="${mm(c.frac * W)}"/>`)}"/>`).join('');
   const head = T.columns.map((c) => cellXml(S, { text: c.title, bold: true, fill: st.headFill ?? undefined, colour: st.headText, align: c.centre ? 'center' : 'left' }, g.font, g.size, st.ruleColour)).join('');
@@ -156,28 +158,21 @@ function odtRisks(S: Styles, p: Project, masterStyle: string): string {
       (row, ri) =>
         `<table:table-row>${row
           .map((c, ci) => {
-            const key = T.columns[ci].key;
-            let fill = st.zebra && ri % 2 === 1 ? st.zebra : undefined;
-            let colour = '1A1A1A';
-            if (c.fill) {
-              fill = tint(c.fill, key === 'rating' ? st.ratingTint : st.levelTint);
-              colour = textOn(fill);
-            }
-            return cellXml(S, { text: c.text, bold: c.bold, fill, colour, align: T.columns[ci].centre ? 'center' : 'left' }, g.font, g.size, st.ruleColour);
+            const col = cellColours(c, st, ri, T.totals && ri === T.rows.length - 1);
+            return cellXml(S, { text: c.text, bold: c.bold, fill: col.fill, colour: col.text, align: T.columns[ci].centre ? 'center' : 'left' }, g.font, g.size, st.ruleColour);
           })
           .join('')}</table:table-row>`,
     )
     .join('');
-  const cap = p.riskSettings.caption ? `Table 1: ${p.riskSettings.caption}` : '';
-  return `<text:p text:style-name="${capStyle}">${x(cap)}</text:p><table:table table:name="Risks" table:style-name="${ts}">${cols}<table:table-header-rows><table:table-row>${head}</table:table-row></table:table-header-rows>${rows}</table:table>`;
+  const cap = T.caption ? `Table ${number}: ${T.caption}` : '';
+  return `<text:p text:style-name="${capStyle}">${x(cap)}</text:p><table:table table:name="${x(T.id)}" table:style-name="${ts}">${cols}<table:table-header-rows><table:table-row>${head}</table:table-row></table:table-header-rows>${rows}</table:table>`;
 }
 
 export async function exportOdt(p: Project, opts: OfficeOptions): Promise<Blob> {
-  const L = buildLayout(p);
-  const G = computeGeometry(p, L);
+  const { L, G } = planChart(p);
   const g = ganttGrid(p, L, G);
   const S = new Styles();
-  const paper = PAPER[p.page.paper];
+  const paper = paperSize(p.page);
   const m = p.page.margins;
   const files: Record<string, string | Uint8Array> = {};
   const media: Record<string, string> = {};
@@ -200,7 +195,10 @@ export async function exportOdt(p: Project, opts: OfficeOptions): Promise<Blob> 
       );
     });
   }
-  if (opts.risks && p.risks.length) body.push(odtRisks(S, p, 'Portrait'));
+  const tables = opts.tables.filter((id) => hasTable(p, id));
+  const codes = computeCodes(p);
+  // The first table switches to the portrait master page (a new page).
+  tables.forEach((id, i) => body.push(odtTable(S, p, docTable(p, id, codes), i + 1, i === 0 ? 'Portrait' : null)));
   if (!body.length) body.push('<text:p>Nothing to export.</text:p>');
 
   const layout = (name: string, land: boolean) =>
@@ -286,13 +284,14 @@ function odpShapes(S: Styles, sc: Scene): string {
   return out.join('');
 }
 
-export async function exportOdp(p: Project, opts: { gantt: boolean; risks: boolean }): Promise<Blob> {
-  const L = buildLayout(p);
-  const G = computeGeometry(p, L);
+export async function exportOdp(p: Project, opts: { gantt: boolean; tables: TableId[] }): Promise<Blob> {
+  const { L, G } = planChart(p);
   const S = new Styles();
   const pages: string[] = [];
   if (opts.gantt) for (const sc of buildScenes(p, L, G)) pages.push(odpShapes(S, sc));
-  if (opts.risks && p.risks.length) for (const sc of riskScenes(p, G.pageW, G.pageH, 12, Math.min(12, p.page.fontSizePt))) pages.push(odpShapes(S, sc));
+  const codes = computeCodes(p);
+  for (const id of opts.tables.filter((t) => hasTable(p, t)))
+    for (const sc of tableScenes(p, docTable(p, id, codes), G.pageW, G.pageH, 12, Math.min(12, p.page.fontSizePt))) pages.push(odpShapes(S, sc));
   if (!pages.length) pages.push('');
   const font = L.theme.font === 'serif' ? 'Times New Roman' : 'Arial';
   const files: Record<string, string> = {};

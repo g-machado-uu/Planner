@@ -9,7 +9,7 @@ import type { GeoPage, Geometry, LegendToken } from '../layout/geometry';
 import { arrowRoute } from '../layout/arrows';
 import { PT_TO_MM, textWidth } from '../layout/measure';
 import { shade, textOn, tint } from '../themes/colour';
-import { milestoneAnchor, tileGap, type Theme } from '../themes/themes';
+import { hatchFor, hatchSegments, HATCH_WIDTH, milestoneAnchor, tileGap, type Hatch, type Theme } from '../themes/themes';
 import { barLabelGap } from '../layout/geometry';
 
 export type Prim =
@@ -269,6 +269,8 @@ function bar(c: Ctx, r: LRow, b: LBar, yc: number, key: string) {
   } else {
     const r0 = shape === 'pill' ? Math.min(h / 2, w / 2) : shape === 'rounded' ? Math.min(h * 0.28, w / 2) : 0;
     rect(c, x, y, w, h, fill, stroke, 0.15, r0);
+    const hk = !isWp && r0 === 0 ? hatchFor(t, r.pattern) : null;
+    if (hk) hatch(c, hk, x, y, w, h, shade(r.colour, 0.8));
   }
   const side = G.barLabels.get(key);
   const gap = barLabelGap(t, b.kind, G.rowH);
@@ -276,6 +278,12 @@ function bar(c: Ctx, r: LRow, b: LBar, yc: number, key: string) {
   if (side === 'right') text(c, x + w + gap, yb, b.label, { colour: '444444' });
   else if (side === 'left') text(c, x - gap, yb, b.label, { colour: '444444', anchor: 'end' });
   else if (side === 'inside') text(c, x + 1, yb, b.label, { colour: textOn(fill) });
+}
+
+/** Hatch lines inside a rectangle (inset by half the border). */
+function hatch(c: Ctx, kind: Hatch, x: number, y: number, w: number, h: number, colour: string) {
+  const i = 0.1;
+  for (const [ax, ay, bx, by] of hatchSegments(kind, x + i, y + i, w - 2 * i, h - 2 * i)) line(c, [[ax, ay], [bx, by]], colour, HATCH_WIDTH);
 }
 
 /** Marker centred on (xc, yc) with size s; a flag's pole is at xc. */
@@ -386,7 +394,9 @@ function legendToken(c: Ctx, tk: LegendToken, yb: number, t: Theme) {
         rect(c, tk.x, y, sw * 0.47, sh, tint(col, t.task.tint), null, 0, 0.4);
         return rect(c, tk.x + sw * 0.53, y, sw * 0.47, sh, tint(col, t.task.tint), null, 0, 0.4);
       }
-      return rect(c, tk.x, y, sw, sh, tint(col, t.task.tint), shade(col, 0.65), 0.12);
+      rect(c, tk.x, y, sw, sh, tint(col, t.task.tint), shade(col, 0.65), 0.12);
+      if (t.task.hatch) hatch(c, 'ne', tk.x, y, sw, sh, shade(col, 0.8));
+      return;
     case 'deliverable':
       if (t.deliverable.shape === 'outline') return rect(c, tk.x, y, sw, sh, 'FFFFFF', col, 0.3, sh * 0.3);
       return rect(c, tk.x, y, sw, sh, tint(col, t.deliverable.tint), shade(col, 0.65), 0.12);

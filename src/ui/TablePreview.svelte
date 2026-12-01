@@ -1,51 +1,57 @@
 <script lang="ts">
+  // One document table (or the risk register with its matrix) on a white sheet,
+  // coloured exactly like the exports.
   import { computeCodes } from '../model/codes';
-  import { bandFor, levelWords, riskMatrix, riskTable } from '../model/risk';
+  import { bandFor, levelWords, riskMatrix } from '../model/risk';
+  import { docTable, hasTable, TABLES, type TableId } from '../model/tables';
   import { textOn, tint } from '../themes/colour';
-  import { getRiskStyle } from '../themes/risk-styles';
+  import { cellColours, getRiskStyle } from '../themes/risk-styles';
   import { FONT_STACK } from '../themes/themes';
   import { store } from '../store/project.svelte';
 
+  let { id }: { id: TableId } = $props();
   const p = $derived(store.project);
   const codes = $derived(computeCodes(p));
-  const T = $derived(riskTable(p, codes));
+  const T = $derived(docTable(p, id, codes));
   const st = $derived(getRiskStyle(p.riskSettings.tableStyle));
   const M = $derived(riskMatrix(p, codes));
   const words = $derived(levelWords(p.riskSettings.scale));
-
-  function cellStyle(key: string, fill?: string) {
-    if (!fill) return '';
-    const amount = key === 'rating' ? st.ratingTint : st.levelTint;
-    const bg = tint(fill, amount);
-    return `background:#${bg};color:#${textOn(bg)}`;
-  }
+  const empty = $derived(!hasTable(p, id));
+  const EMPTY: Record<TableId, string> = $derived({
+    risks: 'No risks yet. Add them in the Risks section.',
+    deliverables: p.mode === 'complete' ? 'No deliverables yet. Add them under a task’s details in the Work plan.' : 'The deliverables table is part of complete mode.',
+    milestones: 'No milestones yet. Add them in the Work plan.',
+    effort: p.mode === 'complete' ? 'No person-months yet. Fill them in under Tables.' : 'The person-months table is part of complete mode.',
+  });
 </script>
 
-<div class="paper" style="font-family:{FONT_STACK.sans}; font-size:{p.page.fontSizePt}pt">
-  {#if !p.risks.length}
-    <p class="muted">No risks yet. Add them in the <b>Risks</b> tab.</p>
+<div class="sheet" style="font-family:{FONT_STACK.sans}; font-size:{Math.min(11, p.page.fontSizePt)}pt">
+  {#if empty}
+    <p class="empty">{EMPTY[id]}</p>
   {:else}
-    {#if p.riskSettings.caption}<p class="caption">Table 1: {p.riskSettings.caption}</p>{/if}
-    <table class:grid={st.rules === 'grid'} class:booktabs={st.rules === 'booktabs'} style="--rule:#{st.ruleColour}">
+    {#if T.caption}<p class="caption">Table: {T.caption}</p>{/if}
+    <table class:grid={st.rules === 'grid'} class:booktabs={st.rules === 'booktabs'} style="--rule:#{st.ruleColour}" aria-label={TABLES.find((t) => t.id === id)?.name}>
       <colgroup>{#each T.columns as c (c.key)}<col style="width:{(c.frac * 100).toFixed(1)}%" />{/each}</colgroup>
       <thead>
         <tr style={st.headFill ? `background:#${st.headFill};color:#${st.headText}` : ''}>
-          {#each T.columns as c (c.key)}<th class:c={c.centre}>{c.title}</th>{/each}
+          {#each T.columns as c (c.key)}<th class:c={c.centre} scope="col">{c.title}</th>{/each}
         </tr>
       </thead>
       <tbody>
         {#each T.rows as row, ri (ri)}
-          <tr style={st.zebra && ri % 2 === 1 ? `background:#${st.zebra}` : ''}>
+          {@const totals = T.totals && ri === T.rows.length - 1}
+          <tr class:totals>
             {#each row as cell, ci (ci)}
-              <td class:c={T.columns[ci].centre} class:b={cell.bold} style={cellStyle(T.columns[ci].key, cell.fill)}>{cell.text}</td>
+              {@const col = cellColours(cell, st, ri, totals)}
+              <td class:c={T.columns[ci].centre} class:b={cell.bold} style="{col.fill ? `background:#${col.fill};` : ''}color:#{col.text}">{cell.text}</td>
             {/each}
           </tr>
         {/each}
       </tbody>
     </table>
 
-    {#if p.riskSettings.showMatrix}
-      <div class="matrix" style="--n:{p.riskSettings.scale}">
+    {#if id === 'risks' && p.riskSettings.showMatrix}
+      <div class="matrix" style="--n:{p.riskSettings.scale}" role="img" aria-label="Risk matrix: likelihood against impact">
         <div class="ylab">Likelihood</div>
         <div class="grid-m">
           {#each [...words].reverse() as lw, li (li)}
@@ -69,14 +75,20 @@
 </div>
 
 <style>
-  .paper {
-    background: #fff;
-    padding: 24px;
-    box-shadow: var(--shadow);
-    border-radius: 4px;
-    max-width: 900px;
+  .sheet {
+    width: min(100%, 860px);
     margin: 0 auto;
+    padding: 28px 30px 34px;
+    background: #fff;
     color: #000;
+    box-shadow: var(--page-shadow);
+  }
+  .empty {
+    margin: 40px 0;
+    text-align: center;
+    color: #5f687a;
+    font-family: var(--font);
+    font-size: 14px;
   }
   .caption {
     text-align: center;
@@ -111,6 +123,9 @@
   }
   table.booktabs tbody tr:last-child {
     border-bottom: 1.5px solid #000;
+  }
+  table.booktabs tr.totals {
+    border-top: 1px solid #000;
   }
   .matrix {
     display: grid;

@@ -1,20 +1,19 @@
 // Page geometry in millimetres plus the "does it fit on one page" logic.
 // All renderers (SVG preview, TikZ, PPTX/ODP shapes) consume this output.
 
-import type { Project } from '../model/types';
+import type { FitStrategy, Project } from '../model/types';
 import { projectDates } from './time';
 import type { GanttLayout, LRow } from './gantt-layout';
 import { buildLegend, type LegendItem, type SwatchKind } from './legend';
 import { PT_TO_MM, textWidth, truncate } from './measure';
 import { milestoneAnchor, type Theme } from '../themes/themes';
+import { pageSize } from './paper';
 
 /** Space between a bar's end and its label (mm); dumbbell caps stick out. */
 export function barLabelGap(t: Theme, kind: 'wp' | 'task', rowH: number): number {
   const shape = kind === 'wp' ? t.wp.shape : t.task.shape;
   return 1 + (shape === 'dumbbell' ? rowH * t.task.height * 0.36 : 0);
 }
-
-export const PAPER = { a4: { w: 210, h: 297 }, letter: { w: 215.9, h: 279.4 } } as const;
 
 export type ExtraKey = 'lead' | 'start' | 'end' | 'duration';
 const EXTRA_TITLES: Record<ExtraKey, string> = { lead: 'Lead', start: 'Start', end: 'End', duration: 'Dur.' };
@@ -101,10 +100,7 @@ interface Attempt {
 }
 
 function measureAttempt(p: Project, L: GanttLayout, a: Attempt) {
-  const paper = PAPER[p.page.paper];
-  const land = p.page.orientation === 'landscape';
-  const pageW = land ? paper.h : paper.w;
-  const pageH = land ? paper.w : paper.h;
+  const { w: pageW, h: pageH } = pageSize(p.page);
   const m = p.page.margins;
   const contentW = pageW - m.left - m.right;
   const contentH = pageH - m.top - m.bottom;
@@ -340,7 +336,11 @@ function wrapLegend(paras: LegendItem[][], width: number, f: number, font: 'sans
   return lines;
 }
 
-export function computeGeometry(p: Project, L: GanttLayout): Geometry {
+/** `opts.fit` overrides the page's strategy ('merge' compresses here; the row
+ *  merging itself happens in planChart). */
+export function computeGeometry(p: Project, L: GanttLayout, opts: { fit?: FitStrategy } = {}): Geometry {
+  const strategy = opts.fit ?? p.page.fit;
+  const fitMode = strategy === 'merge' ? 'compress' : strategy;
   const base: Attempt = { fontPt: p.page.fontSizePt, rowFactor: p.page.rowHeight };
   const minFont = Math.min(p.page.minFontSizePt, p.page.fontSizePt);
   const messages: string[] = [];
@@ -350,7 +350,7 @@ export function computeGeometry(p: Project, L: GanttLayout): Geometry {
   const slack = (m: typeof M) => m.fmm * 1.3;
   const fits = (m: typeof M) => m.total <= m.contentH - slack(m) + 0.01;
 
-  if (p.page.fit === 'compress' && !fits(M)) {
+  if (fitMode === 'compress' && !fits(M)) {
     // 1. Tighten rows. 2. Then smaller font, never below the funder minimum.
     for (let rf = base.rowFactor; rf >= 1.25 - 1e-9 && !fits(M); rf = +(rf - 0.05).toFixed(2)) {
       a = { ...a, rowFactor: rf };
@@ -365,7 +365,7 @@ export function computeGeometry(p: Project, L: GanttLayout): Geometry {
   }
 
   let scale = 1;
-  if (p.page.fit === 'scale' && !fits(M)) {
+  if (fitMode === 'scale' && !fits(M)) {
     scale = (M.contentH - slack(M)) / M.total;
     messages.push(`Chart scaled to ${Math.round(scale * 100)}% to fit the page.`);
   }
@@ -381,7 +381,7 @@ export function computeGeometry(p: Project, L: GanttLayout): Geometry {
   let overflowMm = 0;
   let overflowRows = 0;
 
-  if (p.page.fit === 'split' && !fits(M)) {
+  if (fitMode === 'split' && !fits(M)) {
     let i = 0;
     let first = true;
     while (i < allRows.length) {

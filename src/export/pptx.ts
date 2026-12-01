@@ -3,21 +3,19 @@
 
 import PptxGenJS from 'pptxgenjs';
 import type { Project } from '../model/types';
-import { buildLayout } from '../layout/gantt-layout';
-import { computeGeometry } from '../layout/geometry';
+import { planChart } from '../layout/plan';
 import { textWidth } from '../layout/measure';
 import { computeCodes } from '../model/codes';
-import { riskTable } from '../model/risk';
+import { docTable, hasTable, type DocTable, type TableId } from '../model/tables';
 import { buildScenes, type Prim, type Scene } from '../render/scene';
-import { textOn, tint } from '../themes/colour';
-import { getRiskStyle } from '../themes/risk-styles';
+import { cellColours, getRiskStyle } from '../themes/risk-styles';
 
 const IN = (mm: number) => mm / 25.4;
 const PT_PER_MM = 72 / 25.4;
 
 export interface SlideOptions {
   gantt: boolean;
-  risks: boolean;
+  tables: TableId[];
 }
 
 function fontFace(sc: Scene) {
@@ -106,8 +104,7 @@ function addPrim(pptx: PptxGenJS, slide: PptxGenJS.Slide, q: Prim, sc: Scene) {
 }
 
 export async function exportPptx(p: Project, opts: SlideOptions): Promise<Blob> {
-  const L = buildLayout(p);
-  const G = computeGeometry(p, L);
+  const { L, G } = planChart(p);
   const pptx = new PptxGenJS();
   pptx.defineLayout({ name: 'PLANNER', width: IN(G.pageW), height: IN(G.pageH) });
   pptx.layout = 'PLANNER';
@@ -120,13 +117,13 @@ export async function exportPptx(p: Project, opts: SlideOptions): Promise<Blob> 
       for (const q of sc.prims) addPrim(pptx, slide, q, sc);
     }
   }
-  if (opts.risks && p.risks.length) addRiskSlides(pptx, p, G.pageW, G.pageH);
+  const codes = computeCodes(p);
+  for (const id of opts.tables.filter((t) => hasTable(p, t))) addTableSlides(pptx, p, docTable(p, id, codes), G.pageW, G.pageH);
   const buf = (await pptx.write({ outputType: 'arraybuffer' })) as ArrayBuffer;
   return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
 }
 
-function addRiskSlides(pptx: PptxGenJS, p: Project, pageW: number, pageH: number) {
-  const T = riskTable(p, computeCodes(p));
+function addTableSlides(pptx: PptxGenJS, p: Project, T: DocTable, pageW: number, pageH: number) {
   const st = getRiskStyle(p.riskSettings.tableStyle);
   const m = 12;
   const w = pageW - 2 * m;
@@ -137,18 +134,12 @@ function addRiskSlides(pptx: PptxGenJS, p: Project, pageW: number, pageH: number
   }));
   const rows = T.rows.map((row, ri) =>
     row.map((cell, ci) => {
-      const key = T.columns[ci].key;
-      let fill = st.zebra && ri % 2 === 1 ? st.zebra : undefined;
-      let color = '1A1A1A';
-      if (cell.fill) {
-        fill = tint(cell.fill, key === 'rating' ? st.ratingTint : st.levelTint);
-        color = textOn(fill);
-      }
-      return { text: cell.text, options: { bold: !!cell.bold, color, fill: fill ? { color: fill } : undefined, align: (T.columns[ci].centre ? 'center' : 'left') as 'center' | 'left' } };
+      const col = cellColours(cell, st, ri, T.totals && ri === T.rows.length - 1);
+      return { text: cell.text, options: { bold: !!cell.bold, color: col.text, fill: col.fill ? { color: col.fill } : undefined, align: (T.columns[ci].centre ? 'center' : 'left') as 'center' | 'left' } };
     }),
   );
   const slide = pptx.addSlide();
-  if (p.riskSettings.caption) slide.addText(p.riskSettings.caption, { x: IN(m), y: IN(m * 0.6), w: IN(w), h: IN(10), fontSize: size + 4, bold: true, fontFace: 'Arial' });
+  if (T.caption) slide.addText(T.caption, { x: IN(m), y: IN(m * 0.6), w: IN(w), h: IN(10), fontSize: size + 4, bold: true, fontFace: 'Arial' });
   slide.addTable([head, ...rows], {
     x: IN(m),
     y: IN(m + 10),

@@ -1,3 +1,5 @@
+import { textOn, tint } from './colour';
+
 export interface RiskStyle {
   id: string;
   name: string;
@@ -20,4 +22,20 @@ export const RISK_STYLES: RiskStyle[] = [
 
 export function getRiskStyle(id: string): RiskStyle {
   return RISK_STYLES.find((s) => s.id === id) ?? RISK_STYLES[0];
+}
+
+/** Background and text colour of a table cell in a given style (shared by
+ *  every table renderer). `row` is the body row index. */
+export function cellColours(
+  cell: { fill?: string; strength?: 'level' | 'rating' },
+  st: RiskStyle,
+  row: number,
+  totals = false,
+): { fill?: string; text: string } {
+  if (cell.fill) {
+    const fill = tint(cell.fill, cell.strength === 'rating' ? st.ratingTint : st.levelTint);
+    return { fill, text: textOn(fill) };
+  }
+  if (totals) return { fill: st.rules === 'booktabs' ? undefined : (st.zebra ?? 'F2F2F2'), text: '1A1A1A' };
+  return { fill: st.zebra && row % 2 === 1 ? st.zebra : undefined, text: '1A1A1A' };
 }

@@ -1,13 +1,16 @@
 // Assembles the LaTeX download: planner/planner.sty, planner/gantt.tex,
-// optional planner/gantt-legend.tex and planner/risks.tex, plus an
-// example-main.tex at the top level showing the two lines users add.
+// optional planner/gantt-legend.tex and one file per table (risks.tex,
+// risk-matrix.tex, deliverables.tex, milestones.tex, effort.tex), plus an
+// example-main.tex at the top level showing the lines users add.
 
 import type { Project } from '../../model/types';
-import { buildLayout } from '../../layout/gantt-layout';
-import { computeGeometry } from '../../layout/geometry';
+import { planChart } from '../../layout/plan';
+import { paperSize } from '../../layout/paper';
+import { computeCodes } from '../../model/codes';
+import { docTable, hasTable, TABLES, type TableId } from '../../model/tables';
 import { ColourBook, ganttStyDefs, ganttTex, legendTex, type LatexOptions } from './gantt-tex';
-import { riskMatrixTex, riskStyDefs, riskTex } from './risk-tex';
-import { tex } from './escape';
+import { docTableTex, riskMatrixTex, tableStyDefs } from './table-tex';
+import { num, tex } from './escape';
 
 export interface TexFile {
   path: string;
@@ -16,12 +19,17 @@ export interface TexFile {
 
 export interface LatexBundleOptions extends LatexOptions {
   gantt: boolean;
-  risks: boolean;
+  /** Tables to export (empty ones are skipped). */
+  tables: TableId[];
+}
+
+/** Tables of `opts` that have content, in the standard order. */
+function tablesOf(p: Project, opts: LatexBundleOptions): TableId[] {
+  return TABLES.map((t) => t.id).filter((id) => opts.tables.includes(id) && hasTable(p, id));
 }
 
 export function latexBundle(p: Project, opts: LatexBundleOptions): TexFile[] {
-  const L = buildLayout(p);
-  const G = computeGeometry(p, L);
+  const { L, G } = planChart(p);
   const book = new ColourBook();
   const dir = opts.folder.replace(/\/+$/, '') || 'planner';
   const files: TexFile[] = [];
@@ -37,10 +45,14 @@ export function latexBundle(p: Project, opts: LatexBundleOptions): TexFile[] {
       });
     }
   }
-  if (opts.risks && p.risks.length) {
-    styParts.push(riskStyDefs(p, book));
-    files.push({ path: `${dir}/risks.tex`, content: riskTex(p, L.codes, book, opts) });
-    if (p.riskSettings.showMatrix) files.push({ path: `${dir}/risk-matrix.tex`, content: riskMatrixTex(p, L.codes, book) });
+  const tables = tablesOf(p, opts);
+  if (tables.length) {
+    styParts.push(tableStyDefs(p, book));
+    const codes = computeCodes(p);
+    for (const id of tables) {
+      files.push({ path: `${dir}/${id}.tex`, content: docTableTex(p, docTable(p, id, codes), book) });
+      if (id === 'risks' && p.riskSettings.showMatrix) files.push({ path: `${dir}/risk-matrix.tex`, content: riskMatrixTex(p, L.codes, book) });
+    }
   }
 
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '/');
@@ -73,18 +85,18 @@ ${styParts.join('\n')}
 `;
   files.unshift({ path: `${dir}/planner.sty`, content: sty });
   files.push({ path: 'example-main.tex', content: exampleMain(p, opts, dir) });
-  files.push({ path: `${dir}/README.txt`, content: readme(dir, opts) });
+  files.push({ path: `${dir}/README.txt`, content: readme(dir, opts, tables) });
   return files;
 }
 
 function exampleMain(p: Project, opts: LatexBundleOptions, dir: string): string {
   const m = p.page.margins;
   const size = [10, 11, 12].includes(Math.round(p.page.fontSizePt)) ? `${Math.round(p.page.fontSizePt)}pt,` : '11pt,';
-  const paper = p.page.paper === 'letter' ? 'letterpaper' : 'a4paper';
+  const paper = paperSize(p.page);
   const lines = [
     '% Minimal example: compile with pdflatex, xelatex or lualatex.',
-    `\\documentclass[${size}${paper}]{article}`,
-    `\\usepackage[${paper},top=${m.top}mm,bottom=${m.bottom}mm,left=${m.left}mm,right=${m.right}mm]{geometry}`,
+    `\\documentclass[${size}]{article}`,
+    `\\usepackage[paperwidth=${num(paper.w, 1)}mm,paperheight=${num(paper.h, 1)}mm,top=${m.top}mm,bottom=${m.bottom}mm,left=${m.left}mm,right=${m.right}mm]{geometry}`,
     '\\usepackage[T1]{fontenc}',
     opts.font === 'sans' ? '\\usepackage{helvet}\\renewcommand{\\familydefault}{\\sfdefault}' : '',
     `\\usepackage{${dir}/planner}   % <- the only preamble line Planner needs`,
@@ -93,15 +105,17 @@ function exampleMain(p: Project, opts: LatexBundleOptions, dir: string): string 
   ];
   if (opts.gantt) lines.push(`\\input{${dir}/gantt}   % <- the Gantt chart`);
   if (opts.gantt && opts.legend === 'separate') lines.push(`\\input{${dir}/gantt-legend}`);
-  if (opts.risks && p.risks.length) {
-    lines.push(opts.gantt ? '\\clearpage' : '', `\\input{${dir}/risks}   % <- the risk register`);
-    if (p.riskSettings.showMatrix) lines.push('\\bigskip', `\\input{${dir}/risk-matrix}   % <- the risk matrix`);
+  const tables = tablesOf(p, opts);
+  if (tables.length && opts.gantt) lines.push('\\clearpage');
+  for (const id of tables) {
+    lines.push(`\\input{${dir}/${id}}   % <- ${TABLES.find((t) => t.id === id)!.name.toLowerCase()}`);
+    if (id === 'risks' && p.riskSettings.showMatrix) lines.push('\\bigskip', `\\input{${dir}/risk-matrix}   % <- the risk matrix`);
   }
   lines.push('\\end{document}', '');
   return lines.filter((l) => l !== '').join('\n') + '\n' + `% Project: ${tex(p.meta.title)}\n`;
 }
 
-function readme(dir: string, opts: LatexBundleOptions): string {
+function readme(dir: string, opts: LatexBundleOptions, tables: TableId[]): string {
   return `Planner LaTeX export
 ====================
 
@@ -113,7 +127,7 @@ function readme(dir: string, opts: LatexBundleOptions): string {
 3. Put the chart where you want it:
 
      \\input{${dir}/gantt}
-${opts.legend === 'separate' ? `     \\input{${dir}/gantt-legend}   (legend, wherever you like)\n` : ''}${opts.risks ? `     \\input{${dir}/risks}          (risk register)\n     \\input{${dir}/risk-matrix}    (risk matrix, if exported)\n` : ''}
+${opts.legend === 'separate' ? `     \\input{${dir}/gantt-legend}   (legend, wherever you like)\n` : ''}${tables.map((id) => `     \\input{${dir}/${id}}`.padEnd(32) + ` (${TABLES.find((t) => t.id === id)!.name.toLowerCase()})\n`).join('')}
 The chart is drawn with TikZ (part of every TeX distribution). Its width
 follows \\linewidth, and its text uses your document's font, so it respects
 the funder's font-size rules. A landscape chart is placed on its own rotated

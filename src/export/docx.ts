@@ -21,17 +21,18 @@ import {
   type ISectionOptions,
 } from 'docx';
 import type { Project } from '../model/types';
-import { buildLayout } from '../layout/gantt-layout';
-import { computeGeometry, PAPER } from '../layout/geometry';
+import { planChart } from '../layout/plan';
+import { paperSize, portraitTextWidth } from '../layout/paper';
 import { computeCodes } from '../model/codes';
-import { riskTable } from '../model/risk';
-import { textOn, tint } from '../themes/colour';
-import { getRiskStyle } from '../themes/risk-styles';
+import { docTable, hasTable, type DocTable, type TableId } from '../model/tables';
+import { cellColours, getRiskStyle } from '../themes/risk-styles';
+import type { Hatch } from '../themes/themes';
 import { ganttGrid, type GanttGrid, type GridCell } from './table-model';
 
 export interface OfficeOptions {
   gantt: 'table' | 'picture' | 'none';
-  risks: boolean;
+  /** Tables to add after the chart, in this order (empty ones are skipped). */
+  tables: TableId[];
   /** Pre-rendered picture of the chart (required when gantt = 'picture'). */
   picture?: { svg: string; png: Uint8Array; wMm: number; hMm: number }[];
 }
@@ -44,11 +45,24 @@ function run(text: string, o: { bold?: boolean; colour?: string; size: number; f
   return new TextRun({ text, bold: o.bold, color: o.colour, size: half(o.size), font: o.font, italics: o.italics });
 }
 
+const SHADING: Record<Hatch, (typeof ShadingType)[keyof typeof ShadingType]> = {
+  ne: ShadingType.THIN_REVERSE_DIAGONAL_STRIPE,
+  nw: ShadingType.THIN_DIAGONAL_STRIPE,
+  h: ShadingType.HORIZONTAL_STRIPE,
+  v: ShadingType.THIN_VERTICAL_STRIPE,
+  cross: ShadingType.THIN_HORIZONTAL_CROSS,
+  diag: ShadingType.THIN_DIAGONAL_CROSS,
+};
+
 function cell(c: GridCell, width: number, g: { font: string; size: number; padMm?: number }): TableCell {
   return new TableCell({
     width: { size: tw(width), type: WidthType.DXA },
     columnSpan: c.span && c.span > 1 ? c.span : undefined,
-    shading: c.fill ? { type: ShadingType.CLEAR, color: 'auto', fill: c.fill } : undefined,
+    shading: c.fill
+      ? c.pattern
+        ? { type: SHADING[c.pattern], color: c.patternColour ?? '000000', fill: c.fill }
+        : { type: ShadingType.CLEAR, color: 'auto', fill: c.fill }
+      : undefined,
     verticalAlign: VerticalAlign.CENTER,
     margins: { left: tw(g.padMm ?? 0.8), right: tw(g.padMm ?? 0.8), top: 0, bottom: 0 },
     children: [
@@ -122,12 +136,10 @@ function legendParas(g: GanttGrid): Paragraph[] {
   );
 }
 
-function riskParas(p: Project): (Paragraph | Table)[] {
-  const codes = computeCodes(p);
-  const T = riskTable(p, codes);
+/** One document table (risks, deliverables, milestones, person-months). */
+function docTableParas(p: Project, T: DocTable, number: number): (Paragraph | Table)[] {
   const st = getRiskStyle(p.riskSettings.tableStyle);
-  const m = p.page.margins;
-  const width = (p.page.paper === 'letter' ? 215.9 : 210) - m.left - m.right;
+  const width = portraitTextWidth(p.page);
   const font = 'Arial';
   const size = Math.min(p.page.fontSizePt, 11);
   const widths = T.columns.map((c) => c.frac * width);
@@ -142,20 +154,14 @@ function riskParas(p: Project): (Paragraph | Table)[] {
       new TableRow({
         cantSplit: true,
         children: row.map((c, ci) => {
-          const key = T.columns[ci].key;
-          let fill = st.zebra && ri % 2 === 1 ? st.zebra : undefined;
-          let colour = '1A1A1A';
-          if (c.fill) {
-            fill = tint(c.fill, key === 'rating' ? st.ratingTint : st.levelTint);
-            colour = textOn(fill);
-          }
-          return cell({ text: c.text, bold: c.bold, fill, colour, align: T.columns[ci].centre ? 'center' : 'left' }, widths[ci], { font, size, padMm: 1.2 });
+          const col = cellColours(c, st, ri, T.totals && ri === T.rows.length - 1);
+          return cell({ text: c.text, bold: c.bold, fill: col.fill, colour: col.text, align: T.columns[ci].centre ? 'center' : 'left' }, widths[ci], { font, size, padMm: 1.2 });
         }),
       }),
   );
   const out: (Paragraph | Table)[] = [];
-  if (p.riskSettings.caption)
-    out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [run(`Table 1: ${p.riskSettings.caption}`, { size, font })] }));
+  if (T.caption)
+    out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: number > 1 ? 240 : 0, after: 120 }, keepNext: true, children: [run(`Table ${number}: ${T.caption}`, { size, font })] }));
   out.push(
     new Table({
       width: { size: tw(width), type: WidthType.DXA },
@@ -169,10 +175,9 @@ function riskParas(p: Project): (Paragraph | Table)[] {
 }
 
 export async function exportDocx(p: Project, opts: OfficeOptions): Promise<Blob> {
-  const L = buildLayout(p);
-  const G = computeGeometry(p, L);
+  const { L, G } = planChart(p);
   const g = ganttGrid(p, L, G);
-  const paper = PAPER[p.page.paper];
+  const paper = paperSize(p.page);
   const m = p.page.margins;
   const page = (orientation: 'portrait' | 'landscape') => ({
     size: { width: tw(paper.w), height: tw(paper.h), orientation: orientation === 'landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
@@ -205,7 +210,11 @@ export async function exportDocx(p: Project, opts: OfficeOptions): Promise<Blob>
     }
     sections.push({ properties: { page: page(p.page.orientation) }, children });
   }
-  if (opts.risks && p.risks.length) sections.push({ properties: { page: page('portrait') }, children: riskParas(p) });
+  const tables = opts.tables.filter((id) => hasTable(p, id));
+  if (tables.length) {
+    const codes = computeCodes(p);
+    sections.push({ properties: { page: page('portrait') }, children: tables.flatMap((id, i) => docTableParas(p, docTable(p, id, codes), i + 1)) });
+  }
   if (!sections.length) sections.push({ children: [new Paragraph('Nothing to export.')] });
 
   const doc = new Document({
