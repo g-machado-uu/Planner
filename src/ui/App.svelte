@@ -3,6 +3,7 @@
   import { forgetFile, openFromInput, openWithPicker, saveProject } from '../store/files';
   import { store, type Appearance, type Tab } from '../store/project.svelte';
   import Preview from './Preview.svelte';
+  import SaveDialog from './SaveDialog.svelte';
   import TemplateDialog from './TemplateDialog.svelte';
   import Toast from './Toast.svelte';
   import ExportTab from './tabs/ExportTab.svelte';
@@ -208,9 +209,12 @@
     onchoose={() => {
       forgetFile();
       showNew = false;
+      // A new project starts by choosing where to keep its file.
+      saveProject(true);
     }}
   />
 {/if}
+{#if store.askSaveName}<SaveDialog />{/if}
 <Toast />
 
 <style>

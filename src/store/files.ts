@@ -55,14 +55,26 @@ export async function openFromInput(f: File) {
   store.openText(await f.text(), f.name);
 }
 
+const withExt = (name: string) => (/\.json$/i.test(name) ? name : `${name.replace(/\.planner$/i, '')}.planner.json`);
+
+/** Browsers without a save dialog for pages (e.g. Firefox): download under `name`. */
+export function downloadProject(name: string) {
+  const p = JSON.parse(JSON.stringify(store.project)) as Project;
+  const file = withExt(name.trim() || suggestedName(p));
+  downloadText(JSON.stringify(p, null, 2), file, 'application/json');
+  store.fileName = file;
+  store.notify(`Saved ${file} to your browser's downloads.`);
+}
+
 /** Save the project. `as`: always ask for a file name. */
 export async function saveProject(as = false) {
-  const p = $state.snapshot(store.project) as Project;
+  const p = JSON.parse(JSON.stringify(store.project)) as Project;
   const json = JSON.stringify(p, null, 2);
   const w = fsw();
   if (!w.showSaveFilePicker) {
-    downloadText(json, suggestedName(p), 'application/json');
-    store.notify('Project saved to your Downloads folder.');
+    // No system dialog available: ask for a name in Planner the first time (and on Save as).
+    if (as || !store.fileName) store.askSaveName = true;
+    else downloadProject(store.fileName);
     return;
   }
   try {

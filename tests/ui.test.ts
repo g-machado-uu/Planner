@@ -38,6 +38,12 @@ describe('app', () => {
     click(byText(document, 'dialog .tpl .name', 'Research grant (EPSRC-style)')?.closest('button'));
     expect(store.project.wps.length).toBe(4);
     expect(target.querySelector('.page svg')).toBeTruthy();
+    // A new project asks for a file name first (no system save dialog in jsdom).
+    expect(store.askSaveName).toBe(true);
+    const nameInput = document.querySelector<HTMLInputElement>('#save-title')!.closest('form')!.querySelector('input')!;
+    expect(nameInput.value).toBe('AQUASENSE');
+    click(byText(document, 'dialog form button', 'Cancel'));
+    expect(store.askSaveName).toBe(false);
     expect(target.querySelector('.status')!.textContent).toContain('Fits on one page');
 
     // Add a work package and a task.

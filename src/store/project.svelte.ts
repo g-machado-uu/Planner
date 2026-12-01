@@ -80,6 +80,8 @@ class Store {
   reveal = $state(0);
   /** Name of the file the project was opened from or saved to (if known). */
   fileName = $state<string | null>(null);
+  /** Show Planner's own "Save as" dialog (browsers without a system save dialog). */
+  askSaveName = $state(false);
   /** True while a bar is being dragged: history waits for the drop. */
   private gesture = false;
 

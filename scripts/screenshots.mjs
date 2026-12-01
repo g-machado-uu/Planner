@@ -25,6 +25,7 @@ const SHOTS = [
   { name: 'student', template: 'Final-year project', tab: 'Work plan', size: [1440, 900] },
   { name: 'checks', template: 'Research grant', paper: 'a5', tab: 'Work plan', size: [1440, 900] },
   { name: 'new', template: null, size: [1440, 900] },
+  { name: 'save', template: 'Research grant', keepSaveDialog: true, size: [1440, 900] },
   { name: 'narrow', template: 'PhD plan', tab: 'Work plan', size: [820, 1100] },
   { name: 'phone', template: 'Final-year project', tab: 'Work plan', size: [390, 844] },
 ];
@@ -80,6 +81,16 @@ try {
     if (s.template) {
       await click('dialog .tpl .name', s.template);
       await sleep(250);
+      if (s.keepSaveDialog) {
+        await sleep(400);
+        const { data } = await send('browsingContext.captureScreenshot', { context });
+        writeFileSync(join(out, `${s.name}.png`), Buffer.from(data, 'base64'));
+        console.log(`${s.name}.png`);
+        continue;
+      }
+      // Close the "Save the project" dialog a new project opens.
+      await js(`(() => { const b = [...document.querySelectorAll('dialog form button')].find((e) => e.textContent.trim() === 'Cancel'); b?.click(); return true; })()`);
+      await sleep(150);
       if (s.paper) {
         await click('[role=tab]', 'Style & page');
         await js(`(() => { const el = document.querySelector('[role=tabpanel] select'); el.value = ${JSON.stringify(s.paper)}; el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);

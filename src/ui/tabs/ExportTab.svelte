@@ -184,10 +184,10 @@
 
 <section class="panel stack fmt">
   <h2><Save size={18} /> Project file <Help text="Keep this file to edit the plan later, or send it to a colleague who also uses Planner. Open it with Open in the top bar." /></h2>
-  <p class="hint">{canSaveInPlace() ? 'Save writes to the same file every time; Save as picks a new one.' : 'Your browser saves a copy to the Downloads folder each time.'}</p>
+  <p class="hint">{canSaveInPlace() ? 'Save writes to the same file every time; Save as picks a new one.' : 'Your browser saves a copy in its downloads folder each time; Save as lets you rename it.'}</p>
   <div class="pair">
     <button class="btn" onclick={() => saveProject()}>Save (.planner.json)</button>
-    {#if canSaveInPlace()}<button class="btn" onclick={() => saveProject(true)}>Save as…</button>{/if}
+    <button class="btn" onclick={() => saveProject(true)}>Save as…</button>
   </div>
 </section>
 

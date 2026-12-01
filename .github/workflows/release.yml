@@ -24,9 +24,16 @@ jobs:
       - run: npm run build
       - name: Package the installable version
         run: cd dist/web && zip -r ../Planner-web.zip .
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '
+            /^## / { on = (index($0, "## " tag " ") == 1 || $0 == "## " tag); next }
+            on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "No '## $GITHUB_REF_NAME' section in CHANGELOG.md" >&2; exit 1; fi
+          printf '\n**Download:** `Planner.html` (double-click to open) or `Planner-web.zip` (to put on a web space).\n' >> notes.md
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/Planner.html dist/Planner-web.zip \
-            --title "Planner $GITHUB_REF_NAME" --generate-notes
+            --title "Planner $GITHUB_REF_NAME" --notes-file notes.md

@@ -107,7 +107,7 @@ store/   project.svelte.ts  the single reactive Project, undo/redo (+ gestures),
 ui/      App.svelte (cloth header, tabs, shortcuts, install prompt, appearance),
          Preview.svelte (desk: view switcher, fit status, budget rule, checks list,
          drag/keyboard overlay, selection band, floating zoom), TablePreview.svelte,
-         TemplateDialog.svelte, Toast.svelte (persistent live region),
+         TemplateDialog.svelte, SaveDialog.svelte, Toast.svelte (persistent live region),
          tabs/ (Project [partners], Plan [WpCard, TaskRow, MilestoneRow], Risks,
          Tables [person-months grid, captions], Style [paper sizes, fit], Export),
          controls/ (Help, PeriodSelect, ColourInput, DepsEditor, RowMenu), app.css
@@ -172,6 +172,12 @@ The manifest declares `file_handlers` for `.json` (`.planner.json`), handled by
   `$state.snapshot(p)` before handing the project to exporters.
 - Selection is shared: focusing a row calls `store.select()`; clicking a bar calls
   `store.select(sel, true)` (reveal), which unfolds its WP and scrolls the row into view.
+- Saving: with the File System Access API (Chrome/Edge) Save uses the system dialog
+  and writes in place. Without it (Firefox/Safari) pages cannot open a save dialog,
+  so `ui/SaveDialog.svelte` asks for a file name (first save, Save as) and the file
+  is downloaded. Choosing a template ends with `saveProject(true)`.
+- Runes (`$state`, `$state.snapshot`…) only work in `.svelte` / `.svelte.ts` files;
+  plain `.ts` modules (e.g. `store/files.ts`) must not use them.
 - Deletions go through `store.removed(text, fn)`: they happen at once and show a
   notice with Undo (no `confirm()`).
 - Browser storage is a convenience only (autosave + UI state, wrapped in try/catch).
@@ -271,7 +277,7 @@ Done (v0.2, 2026-12-01):
 
 Next ideas (not started):
 - [ ] Import from CSV/Excel (deliberately skipped for now)
-- [x] Release workflow: pushing a `v*` tag runs `.github/workflows/release.yml` (check, test, build) and publishes `Planner.html` + `Planner-web.zip`; the README links to `releases/latest/download/Planner.html`. (No GitHub Pages.)
+- [x] Release workflow: pushing a `v*` tag runs `.github/workflows/release.yml` (check, test, build) and publishes `Planner.html` + `Planner-web.zip`, with notes from the matching `## vX.Y.Z` section of `CHANGELOG.md` (the job fails if it is missing); the README links to `releases/latest/download/Planner.html`. (No GitHub Pages.)
 - [ ] Undo notices for the small inline deletes (deliverables, labels, abbreviations)
 - [ ] Gantt "table" form in ODT with hatching (ODF tables have no cell patterns; would need a picture)
 

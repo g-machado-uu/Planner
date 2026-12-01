@@ -1,7 +1,7 @@
 {
   "name": "planner",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Gantt charts and risk tables for academic project proposals. Builds to a single offline HTML file.",
   "type": "module",
   "scripts": {

@@ -86,10 +86,16 @@ as it will be printed), and it works on tablets and phones.
 ## Saving your work
 
 Your work is kept in the browser automatically, so closing the tab loses nothing.
-To keep a proper copy, use **Save**: you get a `.planner.json` file that you can
-reopen with **Open** or send to a colleague. In Chrome and Edge, Save writes to the
-same file each time (and **Ctrl+Shift+S** saves under a new name); other browsers
-put a copy in your Downloads folder.
+When you start a new project, Planner first asks for a file name. **Save** then
+keeps your `.planner.json` file up to date, and **Save as** (Export section, or
+**Ctrl+Shift+S**) saves under a new name. Reopen it with **Open**, or send it to a
+colleague.
+
+- In **Chrome and Edge** you choose the folder, and later Saves write to the same file.
+- In **Firefox and Safari** the file goes to your downloads folder, and each Save
+  writes a new copy. To pick the folder every time, turn on *Always ask you where to
+  save files* in Firefox (Settings → General → Files and Applications), or the
+  equivalent download setting in your browser.
 
 Deleted something by mistake? Click **Undo** in the notice that appears, or press
 **Ctrl+Z**.
@@ -141,7 +147,8 @@ npm run build      # → dist/Planner.html (one offline file)
                    #   and dist/web/ (installable version for any static host)
 ```
 
-To release: bump `version` in `package.json`, commit, then
+To release: bump `version` in `package.json`, add a `## vX.Y.Z` section to
+`CHANGELOG.md` (it becomes the release notes), commit, then
 `git tag v0.2.0 && git push origin v0.2.0`. The Release workflow
 (`.github/workflows/release.yml`) checks, tests, builds and publishes a GitHub
 release with `Planner.html` and `Planner-web.zip` (the contents of `dist/web/`).
