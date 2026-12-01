@@ -271,7 +271,7 @@ Done (v0.2, 2026-12-01):
 
 Next ideas (not started):
 - [ ] Import from CSV/Excel (deliberately skipped for now)
-- [ ] Release workflow publishing `Planner.html` and `dist/web/` (deliberately skipped; no GitHub Pages)
+- [x] Release workflow: pushing a `v*` tag runs `.github/workflows/release.yml` (check, test, build) and publishes `Planner.html` + `Planner-web.zip`; the README links to `releases/latest/download/Planner.html`. (No GitHub Pages.)
 - [ ] Undo notices for the small inline deletes (deliverables, labels, abbreviations)
 - [ ] Gantt "table" form in ODT with hatching (ODF tables have no cell patterns; would need a picture)
 

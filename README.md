@@ -9,13 +9,16 @@ PNG**.
 
 It runs in your web browser, works offline and sends nothing anywhere.
 
+**AI Disclosure -** This project was completely and entirely written by Claude Opus 5.5 under my guidance and supervision.
 ![The work plan on the left, the printed page on the right](docs/screenshots/work-plan.png)
 
 ## Getting Planner
 
 There are two ways, and they are the same app.
 
-- **One file, nothing to install.** Download **`Planner.html`** and double-click it.
+- **One file, nothing to install.** Download
+  **[`Planner.html`](https://github.com/g-machado-uu/Planner/releases/latest/download/Planner.html)**
+  (latest release) and double-click it.
   It opens in Firefox, Chrome, Edge or Safari and works offline. Keep it with your
   proposal or send it to a co-applicant.
 - **As an app on your computer.** If Planner is published on a website (for
@@ -34,8 +37,8 @@ There are two ways, and they are the same app.
 
 2. **Work plan.** Add work packages (or phases), tasks, deliverables and milestones.
    Each work package is a card with a coloured spine; click the spine to fold it.
-   *Simple* mode is a plain list of tasks and deadlines, ideal for students;
-   *Complete* mode adds numbering, deliverables and leads, as funders expect.
+   _Simple_ mode is a plain list of tasks and deadlines, ideal for students;
+   _Complete_ mode adds numbering, deliverables and leads, as funders expect.
 
    ![Simple mode for student projects](docs/screenshots/student.png)
 
@@ -47,8 +50,8 @@ There are two ways, and they are the same app.
 
    ![The selected task is highlighted on the page](docs/screenshots/selected.png)
 
-4. **Does it fit?** The badge above the page says *Fits on one page* or *Too long
-   by … mm*, with the space used ("143 of 170 mm"). A gold rule beside the page
+4. **Does it fit?** The badge above the page says _Fits on one page_ or _Too long
+   by … mm_, with the space used ("143 of 170 mm"). A gold rule beside the page
    shows the same thing. Notes under the badge point to anything to fix. In
    **Style & page → If it does not fit**, Planner can let short tasks that follow
    each other share a row ("T1.3/T1.4"), tighten rows and reduce the font (never
@@ -63,7 +66,7 @@ There are two ways, and they are the same app.
 
    ![Person-months by partner](docs/screenshots/tables.png)
 
-6. **Style & page.** Eight looks (including *Monochrome print* with hatched bars for
+6. **Style & page.** Eight looks (including _Monochrome print_ with hatched bars for
    black-and-white printing), colour palettes including a colour-blind-safe one,
    and the page: A4, A3, A5, B5, US Letter, US Legal, Tabloid or **any custom size**,
    portrait or landscape, margins and font sizes.
@@ -137,6 +140,11 @@ npm run check      # types and accessibility (must be clean)
 npm run build      # → dist/Planner.html (one offline file)
                    #   and dist/web/ (installable version for any static host)
 ```
+
+To release: bump `version` in `package.json`, commit, then
+`git tag v0.2.0 && git push origin v0.2.0`. The Release workflow
+(`.github/workflows/release.yml`) checks, tests, builds and publishes a GitHub
+release with `Planner.html` and `Planner-web.zip` (the contents of `dist/web/`).
 
 To publish the installable version, copy the contents of `dist/web/` to any static
 web host that serves HTTPS (a university web space, GitHub Pages, Netlify…). Nothing
