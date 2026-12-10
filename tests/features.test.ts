@@ -17,6 +17,7 @@ import { renderGanttSvg } from '../src/render/svg';
 import { getTheme, HATCHES, hatchSegments } from '../src/themes/themes';
 import { latexBundle } from '../src/export/latex/bundle';
 import { defaultLatexOptions } from '../src/export/latex/gantt-tex';
+import { ganttGrid } from '../src/export/table-model';
 
 describe('paper sizes', () => {
   it('knows the standard sizes, portrait first', () => {
@@ -49,6 +50,38 @@ describe('paper sizes', () => {
     const small = planChart(p).G;
     expect(big.fit.fits).toBe(true);
     expect(small.fit.overflowMm).toBeGreaterThan(0);
+  });
+});
+
+describe('header labels in narrow columns', () => {
+  it('labels every k-th week when two-digit numbers do not fit one column', () => {
+    const p = fypProject();
+    p.duration = 39;
+    p.page.orientation = 'portrait';
+    const { L, G } = planChart(p);
+    const last = G.headerLabels.length - 1;
+    const shown = G.headerLabels[last].filter(Boolean);
+    expect(shown.length).toBeGreaterThan(5);
+    expect(shown.at(-1)).toMatch(/3\d$/); // reaches the end of the chart, not just week 9
+    // Each label gets the room up to its labelled neighbours, and fits it.
+    G.headerLabels[last].forEach((s, i) => {
+      if (s) expect(G.headerRoom[last][i]).toBeGreaterThan(1);
+    });
+    // Word/ODT table form: labelled weeks span to the next label, covering every column.
+    const grid = ganttGrid(p, L, G);
+    const row = grid.header[last].slice(1 + G.extras.length);
+    expect(row.reduce((a, c) => a + (c.span ?? 1), 0)).toBe(39);
+    expect(row.filter((c) => c.text).map((c) => c.text)).toEqual(shown);
+    // LaTeX gives the label the wider room.
+    const gantt = latexBundle(p, { ...defaultLatexOptions(), gantt: true, tables: [] }).find((f) => f.path.endsWith('gantt.tex'))!.content;
+    expect(gantt).toContain(`{${shown.at(-1)}}}`);
+  });
+  it('keeps one label per period when they fit', () => {
+    const p = fypProject();
+    p.page.orientation = 'landscape';
+    const { G } = planChart(p);
+    expect(G.headerLabels.at(-1)!.every(Boolean)).toBe(true);
+    expect(G.headerRoom.at(-1)!.every((r) => r === 1)).toBe(true);
   });
 });
 

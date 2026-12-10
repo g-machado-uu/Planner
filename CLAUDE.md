@@ -158,6 +158,11 @@ The manifest declares `file_handlers` for `.json` (`.planner.json`), handled by
   else left, else inside (thick bars only), else omitted. Renderers never decide
   this themselves. Milestone markers are positioned with `milestoneAnchor()`
   (themes.ts) and their label side with `G.milestoneSide`.
+- Header labels (`G.headerLabels`): the longest form (label, then `alt`s) that fits
+  every cell of a row. If even the shortest does not fit a one-period row, only every
+  k-th period is labelled (k = 2, 4, 5, 10…) and `G.headerRoom` gives each label the
+  columns up to its labelled neighbours (TeX fit box width; the DOCX/ODT table merges
+  those cells, left-aligned).
 - The heading stacks the author on its own line (`G.heading.stacked`) when it
   does not fit beside the title.
 - Hatching (theme token `task.hatch`, the monochrome theme): one pattern per group
@@ -297,6 +302,9 @@ Done (v0.2, 2026-12-01):
 Done (v0.2.2):
 - [x] Optional browser copy (Privacy and storage) and password-protected project files
 - [x] Save over the same file across reloads (Chrome/Edge); unsaved-changes guard on New/Open/close
+
+Done (v0.2.3):
+- [x] Weekly header labels thin out (every 2nd/4th/5th/10th week) when two-digit numbers do not fit a column
 
 Next ideas (not started):
 - [ ] Import from CSV/Excel (deliberately skipped for now)

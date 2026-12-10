@@ -250,7 +250,7 @@ function header(ctx: Ctx) {
       if (hs.style !== 'plain') out.push(`\\draw[planner header${fillOpt}] ${pt(cell.from, ri)} rectangle ${pt(cell.to, ri + 1)};`);
       if (label) {
         const bold = row.bold && !hs.bold ? ', font=\\plannerfont\\bfseries' : '';
-        const room = `\\dimexpr${num(cell.to - cell.from)}\\plannerx-.8mm\\relax`;
+        const room = `\\dimexpr${num(G.headerRoom[ri][ci])}\\plannerx-.8mm\\relax`;
         out.push(`\\node[planner header text${textOpt}${bold}] at ${pt((cell.from + cell.to) / 2, ri + 0.5)} {\\plannerfitbox{${room}}{${tex(label)}}};`);
       }
     });

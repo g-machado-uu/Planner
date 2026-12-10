@@ -63,6 +63,25 @@ export function ganttGrid(p: Project, L: GanttLayout, G: Geometry): GanttGrid {
     const cells: GridCell[] = [{ text: '' }];
     ex.forEach((e) => cells.push({ text: ri === L.header.length - 1 ? e.title : '', bold: true, align: 'center' }));
     const per = Math.max(1, L.header[0].cells[0].to - L.header[0].cells[0].from);
+    // Only every k-th period labelled: a cell cannot overflow into its neighbours, so
+    // each label spans up to the next labelled period, left-aligned.
+    const thinned = G.headerRoom[ri].some((r, ci) => r > row.cells[ci].to - row.cells[ci].from);
+    if (thinned) {
+      const starts = row.cells.flatMap((_, ci) => (ci === 0 || G.headerLabels[ri][ci] ? [ci] : []));
+      starts.forEach((ci, j) => {
+        const end = j < starts.length - 1 ? starts[j + 1] : row.cells.length;
+        let fill = hs.style === 'plain' ? undefined : hs.fill;
+        let colour = hs.text;
+        if (hs.style === 'coloured') {
+          if (ri === 0 && L.header.length > 1) {
+            fill = L.palette[row.cells[ci].index % L.palette.length];
+            colour = textOn(fill);
+          } else fill = tint(L.palette[Math.floor(row.cells[ci].from / per) % L.palette.length], 0.25);
+        }
+        cells.push({ text: G.headerLabels[ri][ci], span: row.cells[end - 1].to - row.cells[ci].from, fill, colour, bold: row.bold || hs.bold, align: 'left' });
+      });
+      return cells;
+    }
     row.cells.forEach((cell, ci) => {
       let fill = hs.style === 'plain' ? undefined : hs.fill;
       let colour = hs.text;

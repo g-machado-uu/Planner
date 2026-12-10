@@ -83,6 +83,9 @@ export interface Geometry {
   headerH: number;
   /** Chosen header text per row and cell (same abbreviation level across a row). */
   headerLabels: string[][];
+  /** Width in columns each header label may use, centred on its cell (more than the
+   *  cell when only every k-th period is labelled). */
+  headerRoom: number[][];
   /** `stacked`: title and author do not fit on one line, so the author gets its own. */
   heading: { left: string; right: string; second: string; lineH: number; h: number; stacked: boolean } | null;
   labels: RowLabel[];
@@ -153,13 +156,40 @@ function measureAttempt(p: Project, L: GanttLayout, a: Attempt) {
   const chartW = Math.max(10, contentW - chartX);
   const periodW = chartW / Math.max(1, L.n);
 
-  // Header labels: the longest form that fits every cell of the row.
-  const headerLabels = L.header.map((row) => {
+  // Header labels: the longest form that fits every cell of the row. When even the
+  // shortest form does not fit one column (e.g. "10" in a narrow weekly chart), label
+  // only every k-th period (1, 5, 10, 15…) and let each label use the free columns.
+  const headerRoom: number[][] = [];
+  const headerLabels = L.header.map((row, ri) => {
     const bold = row.bold || t.header.bold;
     const levels = Math.max(...row.cells.map((c) => 1 + (c.alt?.length ?? 0)));
     const at = (c: (typeof row.cells)[number], lv: number) => [c.label, ...(c.alt ?? [])][Math.min(lv, c.alt?.length ?? 0)];
-    const fits = (c: (typeof row.cells)[number], s: string) => textWidth(s, f, bold, font) <= (c.to - c.from) * periodW - 0.8;
+    const fitsIn = (s: string, cols: number) => textWidth(s, f, bold, font) <= cols * periodW - 0.8;
+    const fits = (c: (typeof row.cells)[number], s: string) => fitsIn(s, c.to - c.from);
+    headerRoom[ri] = row.cells.map((c) => c.to - c.from);
     for (let lv = 0; lv < levels; lv++) if (row.cells.every((c) => fits(c, at(c, lv)))) return row.cells.map((c) => at(c, lv));
+    const n = row.cells.length;
+    if (n > 2 && row.cells.every((c) => c.to - c.from === 1)) {
+      for (const k of [2, 4, 5, 10, 20, 25, 50, 100]) {
+        if (k >= n) break;
+        const shown = row.cells.map((_, i) => (i + 1) % k === 0 || (i === 0 && k > 2)).flatMap((on, i) => (on ? [i] : []));
+        // Room = distance to the nearest labelled neighbour (centre to centre).
+        const nb = shown.map((i, j) => Math.min(j > 0 ? i - shown[j - 1] : Infinity, j < shown.length - 1 ? shown[j + 1] - i : Infinity));
+        const edge = shown.map((i) => 2 * Math.min(i + 0.5, n - i - 0.5));
+        for (let lv = 0; lv < levels; lv++) {
+          if (!shown.every((i, j) => fitsIn(at(row.cells[i], lv), nb[j]))) continue;
+          const out = row.cells.map(() => '');
+          const room = row.cells.map(() => 1);
+          shown.forEach((i, j) => {
+            room[i] = Math.min(nb[j], edge[j]);
+            const s = at(row.cells[i], lv);
+            if (fitsIn(s, room[i])) out[i] = s; // a label squeezed by the chart edge is left out
+          });
+          headerRoom[ri] = room;
+          return out;
+        }
+      }
+    }
     return row.cells.map((c) => {
       const s = at(c, levels - 1);
       return fits(c, s) ? s : '';
@@ -256,6 +286,7 @@ function measureAttempt(p: Project, L: GanttLayout, a: Attempt) {
     periodW,
     heading,
     headerLabels,
+    headerRoom,
     labels,
     truncatedLabels,
     legendLines: lines,
@@ -446,6 +477,7 @@ export function computeGeometry(p: Project, L: GanttLayout, opts: { fit?: FitStr
     headerRowH: M.headerRowH,
     headerH: M.headerH,
     headerLabels: M.headerLabels,
+    headerRoom: M.headerRoom,
     heading: M.heading,
     labels: M.labels,
     legend: { lines: M.legendLines, lineH: M.legendLineH, h: M.legendH },

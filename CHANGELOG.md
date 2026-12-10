@@ -3,6 +3,13 @@
 All notable changes to Planner. Download the latest `Planner.html` from the
 [releases page](https://github.com/g-machado-uu/Planner/releases/latest).
 
+## v0.2.3 (2026-12-10)
+
+### Fixed
+- Weekly charts with narrow columns stopped numbering the weeks after week 9 (two-digit
+  numbers did not fit one column). Planner now labels every 2nd, 4th, 5th or 10th week,
+  whichever fits, in the preview and every export.
+
 ## v0.2.2 (2026-12-01)
 
 ### Added
